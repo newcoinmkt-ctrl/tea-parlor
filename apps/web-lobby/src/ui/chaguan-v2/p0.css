@@ -1,0 +1,144 @@
+/* ==========================================================================
+   茶馆 v2 · P0 states (port of chaguan-ui/p0/p0.css + matching.html)
+   Bidding pill/bidcap/locks · reconnect sbar/trustee row/offline toast · 匹配中 stage.
+   No page rotation; layer sizes follow var(--tg-vh) like the other v2 stages.
+   ========================================================================== */
+html:not([data-cg-ui="v2"]) :is(#cgPhase, #cgBidCap, #cgSbar, #cgNetToast, #cgTrow, #cgMatch) { display: none !important; }
+:is(#cgPhase, #cgBidCap, #cgSbar, #cgNetToast, #cgTrow)[hidden] { display: none !important; }
+
+/* ---- P0-01 phase pill (top centre) ---- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #cgPhase {
+  position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 140; height: 40px; padding: 0 22px; border-radius: 999px;
+  background: var(--cg-glass, rgba(6, 12, 36, .58)); box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .5); display: flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 15px; font-weight: 700; color: var(--cg-text-secondary, #D5DBEE); backdrop-filter: blur(6px); white-space: nowrap; pointer-events: none;
+}
+#cgPhase b { color: var(--cg-gold-bright, #F5D06A); font-size: 17px; font-weight: 900; }
+#cgPhase .dot { width: 8px; height: 8px; border-radius: 50%; background: #7CFFB8; box-shadow: 0 0 8px #7CFFB8; }
+#cgPhase .sep { opacity: .4; }
+#cgPhase .who { opacity: .7; font-size: 13px; }
+html.cg-sbar-on #tableView #cgPhase { top: 46px !important; }
+/* the deck meter sits top-centre too — hide it while bidding (counter starts after the kitty is revealed) */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView.is-bidding .qq-deck-meter { visibility: hidden !important; }
+
+/* ---- P0-01 bidcap (above the bid row) ---- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .qq-center-actions { position: relative; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #cgBidCap {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); display: flex; justify-content: center; pointer-events: none; z-index: 130;
+}
+#cgBidCap span { height: 28px; padding: 0 14px; border-radius: 999px; background: rgba(6, 12, 36, .78); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .2); font-size: 13px; font-weight: 700; color: var(--cg-text-secondary, #D5DBEE); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+#cgBidCap b { color: var(--cg-gold-bright, #F5D06A); }
+
+/* ---- P0-01 bid buttons: 不叫 red · locked → grey + lock ---- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #bidControls [data-bid].cg-off {
+  filter: grayscale(1) brightness(.62) !important; opacity: .6 !important; pointer-events: none !important;
+}
+#bidControls .cg-lk { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; margin-left: 4px; vertical-align: -2px; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView :is(.bid-bubble) {
+  background: linear-gradient(#FFF6DC, #FFE9A8) !important; color: #5A3A0A !important; box-shadow: 0 0 0 2px #E8B84A, 0 4px 10px rgba(0, 0, 0, .35) !important; font-weight: 800 !important;
+}
+
+/* ---- P0-05 top state bar ---- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #cgSbar {
+  position: absolute; left: 0; right: 0; top: 0; height: 38px; z-index: 200; display: flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 14.5px; font-weight: 700; color: #fff; letter-spacing: .5px; box-shadow: 0 4px 12px rgba(0, 0, 0, .4); pointer-events: none;
+}
+#cgSbar.warn { background: linear-gradient(#F29A3A, #CE6A1C); }
+#cgSbar.ok { background: linear-gradient(#3DB58A, #23805C); }
+#cgSbar.info { background: linear-gradient(#5A6A9E, #3A4878); }
+#cgSbar .sep { width: 1px; height: 16px; background: rgba(255, 255, 255, .45); }
+#cgSbar .cd { min-width: 44px; height: 24px; padding: 0 10px; border-radius: 12px; background: rgba(0, 0, 0, .28); font-family: var(--cg-font-num, Inter, sans-serif); font-weight: 900; font-size: 15px; display: grid; place-items: center; }
+#cgSbar .bt { font-size: 15.5px; font-weight: 800; letter-spacing: 1px; }
+#cgSbar svg { width: 18px; height: 18px; stroke: #fff; fill: none; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+:is(#cgSbar, #cgMatch) .spin { width: 18px; height: 18px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: cgP0Spin 1s linear infinite; }
+@keyframes cgP0Spin { to { transform: rotate(360deg); } }
+.cg-p0-sbar .robot, .cg-p0-trow .robot, .cg-p0-offtag .robot { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #6E84C4; box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); }
+#cgSbar .robot { background: rgba(255, 255, 255, .25); }
+.cg-p0-sbar .robot svg, .cg-p0-trow .robot svg, .cg-p0-offtag .robot svg { width: 14px; height: 14px; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* shift the top HUD under the bar (design .shift) */
+html.cg-sbar-on[data-cg-ui="v2"] #tableView .qq-hud { transform: translateY(38px) !important; }
+/* reconnecting: actions locked + clock paused look */
+html.cg-actions-off[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView :is(#bidControls, #playControls, #doubleControls) { filter: grayscale(1) brightness(.62) !important; opacity: .6 !important; pointer-events: none !important; }
+
+/* ---- P0-05 trustee row (replaces the action row) ---- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #cgTrow {
+  position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; justify-content: center; align-items: center; gap: 16px; z-index: 140; min-height: 52px; pointer-events: auto;
+}
+#cgTrow .msg { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px 0 10px; border-radius: 999px; background: rgba(6, 12, 36, .8); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .25); font-size: 15px; font-weight: 700; color: #F7F3EA; white-space: nowrap; }
+#cgTrow .cg-btn { min-width: 168px; height: 48px; font-size: 21px; }
+html.cg-trow-on[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView :is(#bidControls, #playControls, #doubleControls),
+html.cg-trow-on[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView :is(#bidControls, #playControls, #doubleControls) * { visibility: hidden !important; pointer-events: none !important; }
+html.cg-trow-on[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #handArea { filter: brightness(.82) saturate(.85); }
+
+/* ---- P0-05 opponent offline ---- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #cgNetToast {
+  position: absolute; left: 50%; top: 56px; transform: translateX(-50%); height: 34px; padding: 0 14px 0 10px; border-radius: 999px; z-index: 190; pointer-events: none;
+  background: rgba(6, 12, 36, .86); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .25), 0 4px 10px rgba(0, 0, 0, .4); display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: #F7F3EA; white-space: nowrap;
+}
+#cgNetToast svg { width: 18px; height: 18px; stroke: #FFD08A; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.cg-p0-offtag { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); height: 26px; padding: 0 10px 0 7px; border-radius: 13px; background: rgba(40, 46, 70, .92); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35); font-size: 12px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 5px; white-space: nowrap; z-index: 6; pointer-events: none; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .character-panel.cg-offline .char-figure { filter: grayscale(.75) brightness(.8) drop-shadow(0 8px 6px rgba(0, 0, 0, .45)) !important; }
+
+/* ---- P0-06 匹配中 stage ---- */
+html.cg-match-on[data-cg-ui="v2"] #ddzMatchMask { visibility: hidden !important; }
+.cgm-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; filter: blur(4px) brightness(.62) saturate(1.1); transform: scale(1.06); }
+.cgm-veil { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(7, 14, 44, .15), rgba(5, 9, 30, .7)); }
+.cgm-back { position: absolute; left: 10px; top: 8px; z-index: 2; }
+.cgm-mascot { position: absolute; left: 8px; bottom: 4px; height: 150px; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .5)); }
+.cgm-panel { position: absolute; left: 132px; top: 30px; width: 580px; height: 326px; box-sizing: border-box; border-radius: 26px; padding: 14px 22px; background: linear-gradient(rgba(14, 26, 78, .86), rgba(7, 13, 40, .9)); box-shadow: inset 0 0 0 2px rgba(245, 208, 106, .6), 0 12px 30px rgba(0, 0, 0, .5); backdrop-filter: blur(8px); }
+.cgm-cnt { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); height: 28px; padding: 0 14px; border-radius: 14px; background: linear-gradient(#FBDD85, #E8B84A); color: #3A240C; font-weight: 900; font-size: 13px; display: flex; align-items: center; box-shadow: 0 2px 0 #8F6510; letter-spacing: 1px; white-space: nowrap; }
+.cgm-hd { display: flex; align-items: center; justify-content: space-between; height: 40px; }
+.cgm-hd .t { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; letter-spacing: 2px; }
+.cgm-hd .spin { width: 22px; height: 22px; border: 3.5px solid rgba(245, 208, 106, .3); border-top-color: #F5D06A; }
+.cgm-timer { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 10px; border-radius: 999px; background: rgba(0, 0, 0, .4); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .18); font-size: 13px; font-weight: 700; color: var(--cg-text-secondary, #D5DBEE); }
+.cgm-timer svg { width: 18px; height: 18px; stroke: #F5D06A; fill: none; stroke-width: 2.2; stroke-linecap: round; }
+.cgm-timer b { font-family: var(--cg-font-num, Inter, sans-serif); font-size: 22px; font-weight: 900; color: var(--cg-gold-bright, #F5D06A); letter-spacing: 1px; }
+.cgm-chips { display: flex; gap: 8px; margin-top: 8px; }
+.cgm-chips .ch { height: 28px; padding: 0 12px; border-radius: 14px; background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .14); font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 5px; color: var(--cg-text-secondary, #D5DBEE); white-space: nowrap; }
+.cgm-chips .ch b { color: var(--cg-gold-bright, #F5D06A); font-family: var(--cg-font-num, Inter, sans-serif); font-weight: 900; font-size: 15px; }
+.cgm-chips .ch.g { background: linear-gradient(#FBDD85, #E8B84A); color: #3A240C; box-shadow: 0 2px 0 #8F6510; }
+.cgm-seats { display: flex; justify-content: space-between; gap: 16px; margin-top: 12px; }
+.cgm-seat { position: relative; flex: 1; height: 128px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .14); }
+.cgm-avt { position: relative; width: 62px; height: 62px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 35%, #FFF1CC, #E9C77A 60%, #C99A3E); box-shadow: 0 0 0 2.5px #F5D06A, 0 0 0 4.5px rgba(7, 16, 46, .6), 0 4px 8px rgba(0, 0, 0, .4); }
+.cgm-avt img { position: absolute; left: 50%; bottom: -6%; width: 104%; transform: translateX(-50%); }
+.cgm-avt > :not(img) { width: 100%; height: 100%; }
+.cgm-seat .nm { font-size: 14.5px; font-weight: 700; line-height: 1.1; }
+.cgm-seat .nm.muted { color: var(--cg-text-muted, #9AA6C7); }
+.cgm-seat .st { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 10px; border-radius: 11px; background: #2C9A72; font-size: 12px; font-weight: 800; color: #fff; }
+.cgm-seat .st svg { width: 12px; height: 12px; stroke: #fff; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.cgm-seat .st.w { background: rgba(255, 255, 255, .14); color: var(--cg-text-secondary, #D5DBEE); }
+.cgm-seat.me { box-shadow: inset 0 0 0 2.5px #F5D06A, 0 0 16px rgba(245, 208, 106, .4); }
+.cgm-seat.new { box-shadow: inset 0 0 0 2px #7CFFB8, 0 0 16px rgba(124, 255, 184, .4); }
+.cgm-seat .join { position: absolute; right: 12px; top: -11px; box-shadow: 0 2px 0 #8A2216; font-size: 11px; font-weight: 800; background: #E65A43; color: #fff; padding: 2px 8px; border-radius: 9px; }
+.cgm-seat.wait { background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .18); }
+.cgm-seat .ph { position: relative; width: 62px; height: 62px; box-sizing: border-box; border-radius: 50%; border: 2.5px dashed rgba(245, 208, 106, .6); display: grid; place-items: center; font-size: 30px; font-weight: 900; color: rgba(245, 208, 106, .8); font-family: var(--cg-font-num, Inter, sans-serif); }
+.cgm-seat .ph::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 3px solid transparent; border-top-color: #F5D06A; border-right-color: rgba(245, 208, 106, .4); animation: cgP0Spin 1.4s linear infinite; }
+.cgm-ft { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; height: 52px; }
+.cgm-ft .tip { font-size: 12.5px; color: var(--cg-text-muted, #9AA6C7); line-height: 1.55; max-width: 300px; }
+.cgm-ft .tip b { color: var(--cg-gold-bright, #F5D06A); }
+.cgm-btns { display: flex; gap: 10px; }
+.cgm-btns .cg-btn { height: 50px; min-width: 120px; font-size: 21px; padding: 0 20px; }
+.cgm-btns .cgm-cancel { min-width: 168px; }
+
+/* ---- P0-03 swipe-select must not scroll the page / TG sheet: the hand fits, so claim the gesture ---- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #handArea.hand-fitted:not(.hand-scroll) {
+  touch-action: none !important; overscroll-behavior: contain !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #handArea.hand-fitted:not(.hand-scroll) .playing-card {
+  touch-action: none !important;
+}
+
+/* ---- P0-03 play row per design: 不出 / 提示 / 钟 / 出牌 (clock inline, not floating above) ---- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #playControls #turnTimer {
+  position: relative !important; inset: auto !important; top: auto !important; left: auto !important; transform: none !important;
+  width: 46px !important; height: 46px !important; min-width: 46px !important; margin: 0 2px !important; flex: none !important; order: 0 !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important; font-size: 19px !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #playControls #turnTimer[hidden] { display: none !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #playControls .jj-play-btns { order: 0 !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #playControls .jj-play-btns > * { order: 0 !important; }
+/* first lead: 不出 is [hidden] (app.js) — make sure no skin forces it visible */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #passButton[hidden] { display: none !important; }
+/* HUD shift under the reconnect bar (beats legacy transforms) */
+html.cg-sbar-on[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .qq-hud { transform: translateY(38px) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #cgTrow :is(.cg-btn, .msg, .robot) { opacity: 1 !important; filter: none !important; visibility: visible !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #cgTrow .cg-btn { background: var(--cg-btn-jade) !important; color: #fff !important; box-shadow: 0 4px 0 var(--cg-btn-jade-sh, #14684A), 0 8px 16px rgba(0, 0, 0, .35) !important; }

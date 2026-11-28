@@ -7,6 +7,7 @@
  * The landscape 844×390 design stage is letterboxed by scale (never rotated).
  */
 import { cardFromText } from './cards.js';
+import { mountSettlement } from './settlement.js?v=cgp0a';
 
 const STAGE_W = 844;
 const STAGE_H = 390;
@@ -144,16 +145,8 @@ function hideDdzSettle() {
 
 export function decorateTables(o = {}) {
   opts = { ...opts, ...o };
-  window.addEventListener('tp:ddz-settle', onDdzSettle);
-  window.addEventListener('tp:ddz-settle-hide', hideDdzSettle);
-  // If the table closes underneath us (back button / lobby nav), drop the overlay too.
-  const tv = document.getElementById('tableView');
-  if (tv) {
-    new MutationObserver(() => { if (tv.hidden) hideDdzSettle(); }).observe(tv, { attributes: true, attributeFilter: ['hidden'] });
-  }
-  // late-arriving settle (module loaded after the event fired)
-  try {
-    const snap = window.__teaParlor?.ddzSettleSnapshot?.();
-    if (snap) onDdzSettle({ detail: snap });
-  } catch (_) { /* ignore */ }
+  // P0-07: the unified settlement page (settlement.js) replaces the earlier DDZ-only overlay
+  // (ddzSettleStageHTML stays exported for reference/tests, but is no longer mounted).
+  mountSettlement({ asset: opts.asset, avatarHTML: opts.avatarHTML, readProfile: opts.readProfile });
+  void onDdzSettle; void hideDdzSettle;
 }

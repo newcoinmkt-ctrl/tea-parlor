@@ -11,6 +11,7 @@
 import { resolveCgConfig, saveCgFlag, CG_LOBBY_GAMES, CG_POKER_SIDE, CG_CHOICES } from './config.js';
 import { mountXiangqiShell } from './xiangqi-shell.js';
 import { decorateTables } from './tables.js';
+import { mountP0 } from './p0.js?v=cgp0a';
 
 const ASSET = './public/assets/chaguan-v2/';
 const root = document.documentElement;
@@ -273,6 +274,7 @@ function mount() {
   syncHome();
   syncTabs();
   decorateTables({ asset: ASSET, avatarHTML: selfAvatarHTML, readProfile });
+  mountP0({ asset: ASSET, avatarHTML: selfAvatarHTML });
   window.__chaguanV2 = { config: { ...cfg }, choices: CG_CHOICES, setFlag: applyFlag, openXiangqi: () => mountXiangqiShell({ asset: ASSET, profile: readProfile(), avatarHTML: selfAvatarHTML, toast: cgToast }), toast: cgToast };
 }
 
