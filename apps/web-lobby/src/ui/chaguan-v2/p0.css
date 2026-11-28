@@ -142,3 +142,15 @@ html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-she
 html.cg-sbar-on[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .qq-hud { transform: translateY(38px) !important; }
 html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #cgTrow :is(.cg-btn, .msg, .robot) { opacity: 1 !important; filter: none !important; visibility: visible !important; }
 html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #cgTrow .cg-btn { background: var(--cg-btn-jade) !important; color: #fff !important; box-shadow: 0 4px 0 var(--cg-btn-jade-sh, #14684A), 0 8px 16px rgba(0, 0, 0, .35) !important; }
+
+/* P0-09 H3: keep the DDZ table-center 冠名 ad slot visible in v2 (legacy landscape CSS hides every
+   #tableView .brand-slot). Faint watermark centred on the felt, under cards/buttons, never clickable-over-cards. */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView [data-ad-slot="doudizhu-table-center"] {
+  display: flex !important; flex-direction: column; align-items: center; gap: 0; position: absolute !important;
+  left: 50% !important; top: 33% !important; transform: translate(-50%, -50%) scale(.72) !important; width: auto !important; height: auto !important;
+  padding: 4px 14px !important; margin: 0 !important; border-radius: 12px !important; background: rgba(6, 12, 36, .28) !important; border: 0 !important;
+  box-shadow: inset 0 0 0 1px rgba(245, 208, 106, .25) !important; color: rgba(255, 233, 168, .62) !important; z-index: 1 !important;
+  font-size: 12px !important; line-height: 1.25 !important; text-decoration: none !important; pointer-events: auto; opacity: 1 !important; visibility: visible !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView [data-ad-slot="doudizhu-table-center"] :is(.ad-label, small) { font-size: 10px !important; opacity: .8; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView [data-ad-slot="doudizhu-table-center"] strong { font-size: 13px !important; letter-spacing: 2px; }
