@@ -50,7 +50,11 @@ export function resolvePassWind(ctx) {
  * winTeam: 头游所在队 0 表示 seats%2 队标识用 head%2 简化，或用 head seat 的队
  * places: 胜方两名次 [1,2] / [1,3] / [1,4]
  */
-export function analyzeFinish(finishOrder) {
+/** 升级数默认值；可由 opts.levels 覆盖（来自 tea-rules gd.doubleDownLevels 等） */
+export const DEFAULT_LEVELS = Object.freeze({ double_down: 3, one_three: 2, one_four: 1 });
+
+export function analyzeFinish(finishOrder, levels = DEFAULT_LEVELS) {
+  const L = { ...DEFAULT_LEVELS, ...(levels || {}) };
   const order = (finishOrder || []).map(Number);
   if (order.length < 2) {
     return { winTeamSeats: [], places: [], upgrade: 0, pattern: 'invalid' };
@@ -65,13 +69,13 @@ export function analyzeFinish(finishOrder) {
   let upgrade = 0;
   let pattern = 'other';
   if (places[0] === 1 && places[1] === 2) {
-    upgrade = 3;
+    upgrade = L.double_down;
     pattern = 'double_down'; // 双下
   } else if (places[0] === 1 && places[1] === 3) {
-    upgrade = 2;
+    upgrade = L.one_three;
     pattern = 'one_three';
   } else if (places[0] === 1 && places[1] === 4) {
-    upgrade = 1;
+    upgrade = L.one_four;
     pattern = 'one_four';
   } else {
     // 头游方必有 1；若算法异常
@@ -110,7 +114,7 @@ export function analyzeFinish(finishOrder) {
  */
 export function calculateLevelProgress(finishOrder, opts = {}) {
   const currentLevel = clampLevel(opts.currentLevel ?? 2);
-  const analysis = analyzeFinish(finishOrder);
+  const analysis = analyzeFinish(finishOrder, opts.levels);
   let { upgrade, pattern } = analysis;
 
   let appliedUpgrade = upgrade;
@@ -198,6 +202,7 @@ export class GuanDanSettlement {
       clampLevel(opts.team1Level ?? 2),
     ];
     this.bankerTeam = opts.bankerTeam === 1 ? 1 : 0;
+    this.levels = { ...DEFAULT_LEVELS, ...(opts.levels || {}) };
     this.history = [];
     this.clearedTeam = null;
   }
@@ -215,7 +220,7 @@ export class GuanDanSettlement {
    * @param {number[]} finishOrder
    */
   settleHand(finishOrder) {
-    const analysis = analyzeFinish(finishOrder);
+    const analysis = analyzeFinish(finishOrder, this.levels);
     const winTeam = this.teamOf(analysis.head);
     const isBankerWin = winTeam === this.bankerTeam;
     const levelBefore = this.teamLevels[winTeam];
@@ -224,6 +229,7 @@ export class GuanDanSettlement {
     const progress = calculateLevelProgress(finishOrder, {
       currentLevel: levelBefore,
       winnerIsBanker: isBankerWin,
+      levels: this.levels,
     });
 
     // 非 A 时正常升级；A 时用 progress 规则

@@ -5,10 +5,17 @@
 import { createGuanDanTable, cardText, Phase, isWild } from './engine.js';
 import { fitAllHands } from '../../net/hand-layout.js';
 import { stripGuandanChrome } from '../../net/strip-gd-chrome.js';
+import { resolveTeaRules, gdLevelsFor } from '/vendor/common/tea-rules.js';
 import { bestGuanDanHand, canSuppress, isBombLike } from '/vendor/guandan-engine/index.js';
 import { gdHintList, gdNextHint, gdViewModel, gdCardFace } from '../../net/gd-p0.js?v=cgp0a';
 
 let _instance = null;
+
+/** P0: 升级数读中央配置（离线/单机与联机一致；window.__teaRules 由 app.js 解析，含 ?rules= 预览覆盖） */
+function gdLevels() {
+  const r = (typeof window !== 'undefined' && window.__teaRules) || resolveTeaRules();
+  return { double_down: gdLevelsFor('double_down', r), one_three: gdLevelsFor('one_three', r), one_four: gdLevelsFor('one_four', r) };
+}
 
 export function createGuanDanUI(options = {}) {
   if (_instance) {
@@ -349,6 +356,7 @@ export function createGuanDanUI(options = {}) {
       team0Level: st.level ?? 2,
       team1Level: 2,
       skipTribute: true,
+      levels: gdLevels(),
     });
     career = table.career;
     table.start({ skipTribute: true });
@@ -803,7 +811,7 @@ export function createGuanDanUI(options = {}) {
         detail: {
           kind: 'gd', names: (rec.names || snap.names || []).slice(), deltas: (rec.deltas || []).map((d) => Number(d) || 0),
           finishOrder: (rec.finishOrder || []).slice(), pattern: rec.pattern || rec.progress?.pattern || '', winnerTeam: rec.winnerTeam,
-          currentRank: rec.currentRank, nextRank: rec.nextRank, stake: rec.stake || 0, levels: rec.levels || null, round: rec.handIndex ?? rec.round ?? '',
+          currentRank: rec.currentRank, nextRank: rec.nextRank, stake: rec.stake || 0, levels: rec.upgrade ?? rec.levels ?? null, round: rec.handIndex ?? rec.round ?? '',
         },
       }));
     } catch (_) { /* skin hook only */ }

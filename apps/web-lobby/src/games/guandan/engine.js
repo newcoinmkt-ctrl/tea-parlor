@@ -81,6 +81,7 @@ export function createGuanDanTable(opts = {}) {
       team0Level: opts.team0Level ?? 2,
       team1Level: opts.team1Level ?? 2,
       bankerTeam: opts.bankerTeam ?? 0,
+      levels: opts.levels, // P0: 双下升级数等来自 tea-rules（gd.doubleDownLevels），不再硬编码
     });
 
   let phase = Phase.IDLE;
@@ -339,20 +340,18 @@ export function createGuanDanTable(opts = {}) {
     }
     const rec = career.settleHand(order);
     lastRecord = rec;
-    const progress = calculateLevelProgress(order, { currentLevel: rec.levelBefore });
+    const progress = calculateLevelProgress(order, { currentLevel: rec.levelBefore, levels: career.levels });
     const winTeam = rec.winTeam;
     const humanWin = winTeam === 0; // seat 0 team
-    const mult = progress.pattern === 'double_down' ? 3
-      : progress.pattern === 'one_three' ? 2
-        : 1;
+    const mult = career.levels?.[progress.pattern] ?? 1;
     const deltaHuman = humanWin ? stake * mult : -stake * mult;
     const deltas = [0, 1, 2, 3].map((s) => {
       const team = s % 2;
       return team === winTeam ? stake * mult : -stake * mult;
     });
     message = humanWin
-      ? `胜 · ${patternLabel(progress.pattern)} · +${deltas[0]}`
-      : `负 · ${patternLabel(progress.pattern)} · ${deltas[0]}`;
+      ? `胜 · ${patternLabel(progress.pattern, career.levels)} · +${deltas[0]}`
+      : `负 · ${patternLabel(progress.pattern, career.levels)} · ${deltas[0]}`;
     lastRecord = {
       ...rec,
       deltas,
@@ -538,9 +537,9 @@ function rankLabel(r) {
   return m[r] || String(r);
 }
 
-function patternLabel(p) {
-  if (p === 'double_down') return '双下升3';
-  if (p === 'one_three') return '1+3 升2';
-  if (p === 'one_four') return '1+4 升1';
+function patternLabel(p, levels = { double_down: 3, one_three: 2, one_four: 1 }) {
+  if (p === 'double_down') return `双下升${levels.double_down}`;
+  if (p === 'one_three') return `1+3 升${levels.one_three}`;
+  if (p === 'one_four') return `1+4 升${levels.one_four}`;
   return p || '';
 }
