@@ -40,8 +40,34 @@ test('P0-01 seq D: 全不叫 → 重发 (redeal policy); must bid higher; 逆时
   assert.equal(s1.turn, 1, 'next seat is (seat+1)%3');
   assert.equal(applyBid(s1, 1, 1).ok, false, 'cannot bid lower/equal');
 });
-test('P0-01 engine: redeal policy redeals then abandons (流局 0 分) after maxRedeals', () => {
+test('P0-01 engine (Ed): 全不叫 → 重发 2 次 → 第 3 副仍全不叫 → 首叫者 1 分当地主', () => {
   const e = new DoudizhuEngine({ allPassPolicy: 'redeal', maxRedeals: 2 });
+  e.startGame({ bidStarter: 0 });
+  let redeals = 0;
+  e.on((ev) => { if (ev === 'redeal') redeals += 1; });
+  for (let round = 0; round < 2; round++) {
+    assert.equal(e.phase, Phase.BID);
+    for (let k = 0; k < 3; k++) e.bid(e.bidTurn, 0);
+  }
+  assert.equal(redeals, 2);
+  assert.equal(e.phase, Phase.BID, 'third deal still bidding');
+  const starter = e.bidStarter;
+  for (let k = 0; k < 3; k++) e.bid(e.bidTurn, 0);
+  assert.equal(e.phase, Phase.PLAY);
+  assert.equal(e.landlordIndex, starter);
+  assert.equal(e.baseScore, 1);
+});
+test('P0-01 engine: maxRedeals=1 → 连续 2 次全不叫即首叫者地主', () => {
+  const e = new DoudizhuEngine({ allPassPolicy: 'redeal', maxRedeals: 1 });
+  e.startGame({ bidStarter: 0 });
+  for (let k = 0; k < 3; k++) e.bid(e.bidTurn, 0);
+  assert.equal(e.phase, Phase.BID);
+  const starter = e.bidStarter;
+  for (let k = 0; k < 3; k++) e.bid(e.bidTurn, 0);
+  assert.equal(e.landlordIndex, starter);
+});
+test('P0-01 engine: allPassFinal=draw redeals then abandons (流局 0 分) after maxRedeals', () => {
+  const e = new DoudizhuEngine({ allPassPolicy: 'redeal', maxRedeals: 2, allPassFinal: 'draw' });
   e.startGame({ bidStarter: 0 });
   for (let round = 0; round < 3; round++) {
     assert.equal(e.phase, Phase.BID);

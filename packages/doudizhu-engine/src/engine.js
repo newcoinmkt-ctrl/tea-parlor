@@ -34,6 +34,8 @@ export class DoudizhuEngine {
     /** P0-01: 'starter_landlord' | 'redeal'; maxRedeals 后仍全不叫 → 流局 */
     this.allPassPolicy = options.allPassPolicy === 'redeal' ? 'redeal' : 'starter_landlord';
     this.maxRedeals = Number.isInteger(options.maxRedeals) ? options.maxRedeals : 2;
+    /** 重发用尽后仍全不叫：'starter_landlord'（首叫者 1 分地主，默认）| 'draw'（流局） */
+    this.allPassFinal = options.allPassFinal === 'draw' ? 'draw' : 'starter_landlord';
     this.redealCount = 0;
     this.resetMatch();
     this.listeners = new Set();
@@ -134,7 +136,7 @@ export class DoudizhuEngine {
   /** 开始新局 */
   startGame(options = {}) {
     this.resetMatch();
-    this.redealCount = 0;
+    this.redealCount = Number.isInteger(options._redealCount) ? options._redealCount : 0;
     this.phase = Phase.DEAL;
     const customDeck = Array.isArray(options.deck);
     const deck = customDeck ? options.deck.slice() : riffleShuffle(createDeck());
@@ -150,7 +152,10 @@ export class DoudizhuEngine {
       throw new Error('invalid_bid_starter');
     }
     this.bidTurn = this.bidStarter;
-    this.biddingState = createBiddingState({ starter: this.bidStarter, allPassPolicy: this.allPassPolicy });
+    // 全不叫：先重发（≤maxRedeals 次）；用尽后本副牌改为「首叫者 1 分当地主」（或 draw 流局）
+    const exhausted = this.allPassPolicy === 'redeal' && this.redealCount >= this.maxRedeals;
+    const policy = this.allPassPolicy === 'redeal' && !(exhausted && this.allPassFinal === 'starter_landlord') ? 'redeal' : 'starter_landlord';
+    this.biddingState = createBiddingState({ starter: this.bidStarter, allPassPolicy: policy });
     this.bidScores = this.biddingState.bidScores.map((score) => score ?? 0);
     this._lastStartOptions = options;
     this.phase = Phase.BID;
@@ -191,6 +196,7 @@ export class DoudizhuEngine {
   /** P0-01 · 全不叫重发；超过 maxRedeals → 流局（0 分结算） */
   handleAllPassRedeal() {
     this.redealCount += 1;
+    // (allPassFinal='starter_landlord' never reaches here after exhaustion; 'draw' → 流局)
     if (this.redealCount > this.maxRedeals) {
       this.settlement = Object.freeze({
         draw: true, reason: 'all_pass_abandon', scores: [0, 0, 0], rawScores: [0, 0, 0],
@@ -202,7 +208,7 @@ export class DoudizhuEngine {
     }
     const keep = this.redealCount;
     this.emit('redeal', { count: keep });
-    this.startGame({});
+    this.startGame({ _redealCount: keep });
     this.redealCount = keep;
   }
 
