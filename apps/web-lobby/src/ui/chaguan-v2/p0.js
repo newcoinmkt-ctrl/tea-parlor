@@ -155,7 +155,7 @@ export function matchingHTML(m, { asset = opts.asset, avatarHTML = opts.avatarHT
       <div class="cgm-cnt">${humans} / ${seats} 已就位</div>
       <div class="cgm-hd"><div class="t">${fail ? '' : '<span class="spin"></span>'}${esc(fail ? (m.title || '匹配失败') : '正在匹配牌友…')}</div>
         <div class="cgm-timer">${ICO.clock}已等待<b data-cgm-waited>${mmss(waited)}</b></div></div>
-      <div class="cgm-chips"><span class="ch">斗地主 · ${esc(m.variantLabel || '经典玩法')}</span><span class="ch g">${esc(m.tier || '')}场</span><span class="ch">底分 <b>${esc(Number(m.stake || 0).toLocaleString('en-US'))}</b></span><span class="ch">入场 ≥ <b>${esc(Number(m.minEntry || 0).toLocaleString('en-US'))}</b></span></div>
+      <div class="cgm-chips"><span class="ch">斗地主 · ${esc(m.variantLabel || '经典玩法')}</span><span class="ch g">${esc(m.tier || '')}场</span><span class="ch">底分 <b>${esc(Number(m.stake || 0).toLocaleString('en-US'))}</b></span>${Number(m.minEntry || 0) > 0 || !m.maxEntry ? `<span class="ch">入场 ≥ <b>${esc(Number(m.minEntry || 0).toLocaleString('en-US'))}</b></span>` : `<span class="ch">携带 ≤ <b>${esc(Number(m.maxEntry).toLocaleString('en-US'))}</b></span>`}</div>
       <div class="cgm-seats">${Array.from({ length: seats }, (_, i) => seatCard(i)).join('')}</div>
       <div class="cgm-ft"><div class="tip">${fail ? esc(m.copy || '') : `最长等待 <b>${maxS} 秒</b>，人数不足将由<b>${esc(m.fillName || '茶馆小二')}</b>补位入座<br>小提示：叫 3 分可直接成为地主`}</div>
         <div class="cgm-btns">${fail ? '<button class="cg-btn cg-btn-gold" type="button" data-cg-match="retry">重试匹配</button>' : ''}<button class="cg-btn cg-btn-glass cgm-cancel" type="button" data-cg-match="cancel">取消匹配</button></div></div>

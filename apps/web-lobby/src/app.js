@@ -5384,7 +5384,7 @@ function emitDdzMatch(state, extra = {}) {
     window.dispatchEvent(new CustomEvent('tp:ddz-match', {
       detail: {
         state, roomId: rid, tier: idx >= 0 ? (DDZ_TIER_LABEL[idx] || room.name) : (room?.name || '场次'),
-        stake: room?.stake ?? 0, minEntry: room?.minEntry ?? 0, variantLabel: v?.label || '经典玩法',
+        stake: room?.stake ?? 0, minEntry: room?.minEntry ?? 0, maxEntry: room?.maxEntry ?? 0, variantLabel: v?.label || '经典玩法',
         startedAt: ddzMatchStartedAt, maxWaitMs: TEA_RULES.match.maxWaitMs, fillName: TEA_RULES.match.fillName,
         myName: getProfile()?.name || NAMES[0], ...extra,
       },
