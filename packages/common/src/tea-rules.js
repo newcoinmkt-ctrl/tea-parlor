@@ -76,9 +76,16 @@ export const TEA_RULES_DEFAULTS = Object.freeze({
 
 function isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
 
+function deepClone(v) {
+  if (!isObj(v)) return v;
+  const o = {};
+  for (const [k, x] of Object.entries(v)) o[k] = deepClone(x);
+  return o;
+}
+
 export function mergeRules(base, over) {
-  if (!isObj(over)) return base;
-  const out = { ...base };
+  const out = deepClone(base);
+  if (!isObj(over)) return out;
   for (const [k, v] of Object.entries(over)) {
     if (!(k in base)) continue; // unknown keys ignored (typo safety)
     if (isObj(base[k]) && isObj(v)) out[k] = mergeRules(base[k], v);
