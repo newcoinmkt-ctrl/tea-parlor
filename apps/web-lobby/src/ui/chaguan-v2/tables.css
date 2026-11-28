@@ -1,0 +1,268 @@
+/* ==========================================================================
+   茶馆 UI v2 · live table skins (DDZ, Mahjong, Texas, Guandan/NiuNiu shells,
+   result modals). Paint-only: colours, backgrounds, radii, shadows, type.
+   Layout/size/position of hands, seats and action rows remain owned by the
+   existing table CSS + hand-fit JS so play flows cannot regress.
+   `P` below = high-specificity v2 scope (beats legacy #id chains); expanded at build.
+   ========================================================================== */
+
+/* ---------- shared: backgrounds ---------- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView {
+  background: #07102E url("../../../public/assets/chaguan-v2/bg-doudizhu.webp") center bottom / cover no-repeat !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView::before { background: linear-gradient(rgba(5, 9, 30, .55), rgba(5, 9, 30, 0) 64px) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .ddz-table::before,
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .ddz-table::after { display: none !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView {
+  background: #07102E url("../../../public/assets/chaguan-v2/bg-poker.webp") center / cover no-repeat !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView {
+  background: #07102E url("../../../public/assets/chaguan-v2/bg-majiang.webp") center / cover no-repeat !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView[data-game="niuniu"], html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.multi-active:has(.nn-felt) #multiGameView {
+  background-image: url("../../../public/assets/chaguan-v2/bg-poker.webp") !important;
+}
+
+/* ---------- shared: glass HUD chips / icon buttons ---------- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#backToLobbyButton, .qq-back-btn) {
+  width: 44px !important; height: 44px !important; min-width: 44px !important; border-radius: 50% !important; border: 0 !important;
+  background: rgba(8, 14, 40, .55) !important; color: #F7F3EA !important;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .22), 0 3px 8px rgba(0, 0, 0, .3) !important; backdrop-filter: blur(6px);
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView :is(.qq-mult-pill, .qq-tool-btn, .qq-more-toggle) {
+  background: rgba(8, 14, 40, .55) !important; color: #F7F3EA !important; border: 0 !important; border-radius: 999px !important;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .22), 0 3px 8px rgba(0, 0, 0, .3) !important; backdrop-filter: blur(6px);
+  font-weight: 700 !important; min-height: 36px;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .qq-mult-pill { color: #F5D06A !important; box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .5), 0 3px 8px rgba(0, 0, 0, .3) !important; font-family: var(--cg-font-num) !important; }
+
+/* 记牌器 (deck meter) → glass counter like design */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .qq-deck-meter {
+  background: rgba(6, 12, 36, .58) !important; border: 0 !important; border-radius: 14px !important;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .18) !important; backdrop-filter: blur(6px);
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .qq-meter-item b { color: #9AA6C7 !important; font-family: var(--cg-font-num) !important; font-weight: 700 !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .qq-meter-item i { color: #fff !important; font-family: var(--cg-font-num) !important; font-style: normal !important; font-weight: 800 !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .qq-meter-item i.is-hot { color: #F5D06A !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .qq-meter-label { color: #FFE9A8 !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView :is(#bottomCards, .bottom-cards) { filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .35)); }
+
+/* seat remain counter → wooden sign (design .sign) */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .remain-chips {
+  background: linear-gradient(#8A5A2E, #5E3A1B) !important; border: 0 !important; border-radius: 12px !important;
+  box-shadow: inset 0 0 0 2px #E8B84A, 0 5px 10px rgba(0, 0, 0, .45) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .remain-count { color: #fff !important; font-family: var(--cg-font-num) !important; font-weight: 900 !important; text-shadow: 0 2px 0 rgba(0, 0, 0, .4) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView .remain-back { background: linear-gradient(#2B4BA6, #14286E) !important; box-shadow: 0 0 0 1.5px #F7F3EA inset, 0 1px 2px rgba(0, 0, 0, .5) !important; border: 0 !important; }
+
+/* speech bubbles (叫分/不出) → white rounded design bubble */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView :is(.speech-bubble, .bid-bubble, .seat-bubble, .qq-bubble, .act-bubble) {
+  background: #fff !important; color: #2b2b3a !important; border: 0 !important; border-radius: 16px !important; font-weight: 800 !important;
+  letter-spacing: 2px; box-shadow: 0 4px 10px rgba(0, 0, 0, .35) !important;
+}
+
+/* ---------- shared: action buttons (gold primary / jade confirm / cinnabar danger) ---------- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#tableView, #texasTableView, #multiGameView, .tx-result-modal) :is(.qq-btn, .action-row button, .mg-act, .tx-act) {
+  border: 0 !important; border-radius: 999px !important; font-weight: 800 !important; letter-spacing: 2px;
+  min-height: 44px !important; font-family: var(--cg-font-sans) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#tableView, #texasTableView, #multiGameView, .tx-result-modal) :is(.qq-btn-gold, .jj-btn-gold, .qq-btn-pass, .qq-btn-hint, .gold-button, .p0-next) {
+  background: var(--cg-btn-gold) !important; color: var(--cg-text-on-gold) !important;
+  box-shadow: 0 4px 0 var(--cg-btn-gold-sh), 0 8px 14px rgba(0, 0, 0, .35), inset 0 2px 0 rgba(255, 255, 255, .55) !important; text-shadow: none !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#tableView, #texasTableView, #multiGameView, .tx-result-modal) :is(.qq-btn-play, .jj-btn-green, .qq-btn-green, .confirm-button) {
+  background: var(--cg-btn-jade) !important; color: #fff !important; text-shadow: 0 1px 2px rgba(0, 0, 0, .35) !important;
+  box-shadow: 0 4px 0 var(--cg-btn-jade-sh), 0 8px 14px rgba(0, 0, 0, .35), inset 0 2px 0 rgba(255, 255, 255, .55) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#tableView, #texasTableView, #multiGameView, .tx-result-modal) :is(.qq-btn-blue, .qq-btn-ghost, .icon-text-button) {
+  background: linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, .07)) !important; color: #F7F3EA !important; text-shadow: none !important;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .3), inset 0 0 0 1.5px rgba(255, 255, 255, .28) !important; backdrop-filter: blur(6px);
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#tableView, #texasTableView, #multiGameView) :is(.qq-btn-red, .danger-button, .fold-button, [data-tx-act="fold"], #txFold) {
+  background: var(--cg-btn-red) !important; color: #fff !important; text-shadow: 0 1px 2px rgba(0, 0, 0, .35) !important;
+  box-shadow: 0 4px 0 var(--cg-btn-red-sh), 0 8px 14px rgba(0, 0, 0, .35), inset 0 2px 0 rgba(255, 255, 255, .45) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#tableView, #texasTableView, #multiGameView) :is(.qq-btn, .action-row button):is(:disabled, [aria-disabled="true"]) { opacity: .5 !important; filter: grayscale(.25) !important; }
+
+/* DDZ: bid row 不叫 = glass, 1/2/3分 = gold, 3分 highlighted */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #bidControls [data-bid] { background: var(--cg-btn-gold) !important; color: var(--cg-text-on-gold) !important; box-shadow: 0 4px 0 var(--cg-btn-gold-sh), 0 8px 14px rgba(0, 0, 0, .35), inset 0 2px 0 rgba(255, 255, 255, .55) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #bidControls [data-bid="0"] { background: var(--cg-btn-red) !important; color: #fff !important; box-shadow: 0 4px 0 var(--cg-btn-red-sh), 0 8px 14px rgba(0, 0, 0, .35) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #bidControls [data-bid]:is(:disabled, [aria-disabled="true"]) { opacity: .45 !important; }
+
+/* DDZ alarm clock (design .clock) */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #playControls :is(.jj-play-clock, #turnTimer) ,
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView :is(.jj-bid-clock, .bid-clock, #bidTimer) {
+  background: radial-gradient(circle at 50% 46%, #FFFDF2 0 52%, #F6D26A 55% 68%, #E05440 71% 100%) !important;
+  color: #3A2410 !important; font-family: var(--cg-font-num) !important; font-weight: 900 !important;
+  box-shadow: 0 0 0 2px #8A2216, 0 4px 10px rgba(0, 0, 0, .45), inset 0 2px 0 rgba(255, 255, 255, .6) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #playControls .jj-play-clock::before,
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView #playControls .jj-play-clock::after { background: #E05440 !important; box-shadow: inset 0 0 0 1px #8A2216 !important; }
+
+/* ---------- cards (DDZ / Guandan / NiuNiu / Texas) → v2 face ---------- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#tableView, #texasTableView, #multiGameView, #cgDdzSettle) :is(.playing-card, .table-card, .jj-mini-card) {
+  background: linear-gradient(160deg, #fff 0%, #FBF8F0 60%, #EDE6D6 100%) !important;
+  border: 0 !important;
+  box-shadow: 0 0 0 1px rgba(60, 40, 10, .25), 0 3px 6px rgba(0, 0, 0, .32) !important;
+  color: #1d2438 !important;
+  font-family: var(--cg-font-num) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#tableView, #texasTableView, #multiGameView) :is(.playing-card, .table-card, .jj-mini-card):is(.red-card, .red) { color: #D8392B !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#tableView, #texasTableView, #multiGameView) :is(.playing-card, .table-card, .jj-mini-card) .pc-rank { font-family: var(--cg-font-num) !important; font-weight: 800 !important; letter-spacing: -.04em; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#tableView, #texasTableView, #multiGameView) :is(.playing-card, .table-card) .pc-joker { font-family: var(--cg-font-sans) !important; font-weight: 900 !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#tableView, #multiGameView) .playing-card:is(.selected, .is-selected, [aria-pressed="true"]) {
+  box-shadow: 0 0 0 1px rgba(60, 40, 10, .25), 0 0 0 3px #7CFFB8, 0 6px 12px rgba(0, 0, 0, .4) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#tableView, #texasTableView, #multiGameView) :is(.card-back, .playing-card.back, .tx-card-back, .is-back) {
+  background: radial-gradient(circle at 50% 40%, #2B4BA6, #14286E) !important;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .4), inset 0 0 0 3px #F7F3EA, 0 3px 6px rgba(0, 0, 0, .35) !important;
+}
+
+/* bottom-right 底分 / 倍数 chips & self plate (design .mchip/.plate) */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #tableView :is(.qq-self-meta, .self-meta, .qq-self-plate) {
+  background: rgba(6, 12, 36, .68) !important; border-radius: 999px !important; border: 0 !important;
+  box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .45), 0 4px 10px rgba(0, 0, 0, .35) !important; color: #F7F3EA !important;
+}
+
+/* ---------- Mahjong (design mahjong-playing) ---------- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is(.mj-table, .mj-felt, .jj-mj-table, .mj-board) {
+  background: radial-gradient(ellipse at 50% 45%, #2E8F62 0%, #1E6B48 60%, #154E35 100%) !important;
+  border-radius: 22px !important;
+  box-shadow: inset 0 0 0 3px rgba(245, 208, 106, .55), inset 0 8px 24px rgba(0, 0, 0, .35), 0 12px 24px rgba(0, 0, 0, .45) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is(.mj-center, .mj-compass, .mj-wind-disc, .jj-mj-center, .mj-dial) {
+  background: radial-gradient(circle at 50% 40%, #1C2F7A, #0C1B4A) !important; color: #F5D06A !important;
+  border: 0 !important; box-shadow: inset 0 0 0 2px #E8B84A, 0 6px 14px rgba(0, 0, 0, .45) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is(.mj-seat, .mg-seat, .seat-card, .mj-player) :is(.mj-score, .seat-score, .mg-chip, .chip-badge) {
+  background: rgba(6, 12, 36, .68) !important; color: #F5D06A !important; border: 0 !important; border-radius: 999px !important;
+  box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .45) !important; font-family: var(--cg-font-num) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mj-tile {
+  border-radius: 6px !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is(.mg-top, .mj-hud, .mg-hud) :is(button, .pill, .mg-pill) {
+  background: rgba(8, 14, 40, .55) !important; color: #F7F3EA !important; border: 0 !important; border-radius: 999px !important;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .22), 0 3px 8px rgba(0, 0, 0, .3) !important;
+}
+/* 碰/杠/胡 prompts: 胡 = cinnabar (danger-ish emphasis per design), 碰/杠 = gold, 过 = glass */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is([data-mj-act="hu"], .mj-act-hu, .mj-btn-hu) { background: var(--cg-btn-red) !important; color: #fff !important; box-shadow: 0 4px 0 var(--cg-btn-red-sh), 0 8px 14px rgba(0, 0, 0, .35) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is([data-mj-act="peng"], [data-mj-act="gang"], [data-mj-act="chi"], .mj-act-peng, .mj-act-gang) { background: var(--cg-btn-gold) !important; color: var(--cg-text-on-gold) !important; box-shadow: 0 4px 0 var(--cg-btn-gold-sh), 0 8px 14px rgba(0, 0, 0, .35) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is([data-mj-act="pass"], .mj-act-pass) { background: linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, .07)) !important; color: #F7F3EA !important; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .28) !important; }
+
+/* ---------- Texas (design poker-texas) ---------- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView :is(.tx-table, .texas-table, .tx-felt, .texas-oval) {
+  background: radial-gradient(ellipse at 50% 45%, #2E8F62 0%, #1E6B48 62%, #154E35 100%) !important;
+  box-shadow: inset 0 0 0 6px #6B3E16, inset 0 0 0 9px #E8B84A, 0 14px 28px rgba(0, 0, 0, .5) !important;
+  border: 0 !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView :is(.tx-pot, .texas-pot, .pot-chip) {
+  background: rgba(6, 12, 36, .72) !important; color: #F5D06A !important; border: 0 !important; border-radius: 999px !important;
+  box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .5) !important; font-family: var(--cg-font-num) !important; font-weight: 800 !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView :is(.tx-seat, .texas-seat) :is(.tx-name, .seat-name, .tx-plate, .seat-plate) {
+  background: linear-gradient(#1C2F7A, #0C1B4A) !important; color: #F7F3EA !important; border: 0 !important; border-radius: 10px !important;
+  box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .5), 0 4px 10px rgba(0, 0, 0, .35) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView :is(.tx-action-bar, .texas-actions, .action-panel) { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView :is([data-tx-act="call"], [data-tx-act="check"], .call-button, #txCall, #txCheck) { background: var(--cg-btn-jade) !important; color: #fff !important; box-shadow: 0 4px 0 var(--cg-btn-jade-sh), 0 8px 14px rgba(0, 0, 0, .35) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView :is([data-tx-act="raise"], .raise-button, #txRaise) { background: var(--cg-btn-gold) !important; color: var(--cg-text-on-gold) !important; box-shadow: 0 4px 0 var(--cg-btn-gold-sh), 0 8px 14px rgba(0, 0, 0, .35) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView :is([data-tx-act="allin"], .allin-button, #txAllIn) { background: var(--cg-btn-orange) !important; color: #fff !important; box-shadow: 0 4px 0 var(--cg-btn-orange-sh), 0 8px 14px rgba(0, 0, 0, .35) !important; }
+
+/* ---------- result modals (texas / multi / ddz fallback when v2 overlay off) ---------- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .tx-result-modal { background: rgba(3, 8, 26, .62) !important; backdrop-filter: blur(4px); }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .tx-result-modal :is(.tx-result-card, .tx-result-panel, [class*="result-card"]) {
+  background: linear-gradient(180deg, #13245E, #0B1A4A) !important; color: #F7F3EA !important; border: 0 !important; border-radius: 22px !important;
+  box-shadow: inset 0 0 0 2px rgba(245, 208, 106, .55), 0 16px 36px rgba(0, 0, 0, .55) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .tx-result-modal .tx-result-banner {
+  background: linear-gradient(#FF9078, #E65A43 55%, #C73A27) !important; color: #fff !important; border: 0 !important; border-radius: 12px !important;
+  box-shadow: inset 0 0 0 2px #FFE9A8, 0 4px 0 #8A2216 !important; font-weight: 900 !important; letter-spacing: 6px;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .tx-result-modal .tx-result-banner.is-lose { background: linear-gradient(#8AA6F2, #5272D6 55%, #3B58B8) !important; box-shadow: inset 0 0 0 2px #D5DBEE, 0 4px 0 #1E2E6E !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .tx-result-modal :is(.tx-result-sub, th) { color: #9AA6C7 !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .tx-result-modal td { color: #F7F3EA !important; border-color: rgba(255, 255, 255, .08) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .tx-result-modal :is(.pos, td.pos, strong.pos) { color: #F5D06A !important; font-family: var(--cg-font-num) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .tx-result-modal :is(.neg, td.neg, strong.neg) { color: #A9B6D2 !important; font-family: var(--cg-font-num) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .tx-result-modal tr.is-me td { background: rgba(245, 208, 106, .08) !important; }
+
+/* 麻将胡牌结算 HUD & 掼蛋/牛牛 settle rows */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is(.mj-hu-settle, .mg-settle) {
+  background: linear-gradient(180deg, rgba(19, 36, 94, .94), rgba(11, 26, 74, .94)) !important; color: #F7F3EA !important; border: 0 !important;
+  border-radius: 18px !important; box-shadow: inset 0 0 0 2px rgba(245, 208, 106, .5), 0 12px 28px rgba(0, 0, 0, .5) !important;
+}
+
+/* ---------- match overlay / friend panel (undrawn: token restyle) ---------- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(.p0-match-card, .p0-friend-card) {
+  background: linear-gradient(180deg, #13245E, #0B1A4A) !important; color: #F7F3EA !important; border: 0 !important; border-radius: 22px !important;
+  box-shadow: inset 0 0 0 2px rgba(245, 208, 106, .5), 0 16px 36px rgba(0, 0, 0, .55) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(.p0-match-card, .p0-friend-card) :is(.p0-friend-gold, .p0-match-retry) { background: var(--cg-btn-gold) !important; color: var(--cg-text-on-gold) !important; border-radius: 999px !important; border: 0 !important; min-height: 44px; box-shadow: 0 4px 0 var(--cg-btn-gold-sh) !important; }
+
+/* ---------- Mahjong (real classes: .mj-room-bg / .mj-felt / .mj-compass / .mj-jj-score) ---------- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mj-room-bg {
+  background: linear-gradient(180deg, rgba(7, 16, 46, .35), rgba(7, 16, 46, .6)), url("../../../public/assets/chaguan-v2/bg-majiang.webp") center / cover no-repeat !important;
+}
+/* legacy rule sets left:50% then `inset:auto` (resets it) → felt drifted off-screen; v2 re-centres it */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mj-felt {
+  left: 50% !important;
+  top: 8% !important;
+  width: 78% !important;
+  background: radial-gradient(ellipse at 50% 45%, #2E8F62 0%, #1E6B48 60%, #154E35 100%) !important;
+  box-shadow: inset 0 0 0 3px rgba(245, 208, 106, .85), inset 0 0 0 8px rgba(91, 52, 20, .9), inset 0 0 50px rgba(0, 0, 0, .35), 0 24px 40px rgba(0, 0, 0, .55) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mj-compass {
+  background: radial-gradient(circle at 50% 40%, #1C2F7A, #0C1B4A) !important;
+  box-shadow: inset 0 0 0 2px #E8B84A, 0 0 0 4px rgba(7, 16, 46, .6), 0 8px 16px rgba(0, 0, 0, .5) !important; border-radius: 22px !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mj-compass .mj-wind { color: #D5DBEE !important; font-family: var(--cg-font-serif) !important; font-weight: 900 !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mj-compass .mj-wind.is-active { color: #F5D06A !important; text-shadow: 0 0 8px rgba(245, 208, 106, .8) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mj-countdown { color: #fff !important; font-family: var(--cg-font-num) !important; font-weight: 900 !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mj-wall-count { color: #F5D06A !important; font-family: var(--cg-font-num) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mj-jj-score {
+  background: rgba(6, 12, 36, .72) !important; color: #F5D06A !important; border: 0 !important; border-radius: 999px !important;
+  box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .5) !important; font-family: var(--cg-font-num) !important; font-weight: 800 !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is(.mj-jj-topbar .mj-jj-progress, .mj-jj-rules, .mj-jj-chat) {
+  background: rgba(8, 14, 40, .55) !important; border: 0 !important; border-radius: 14px !important; color: #F7F3EA !important;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .22), 0 3px 8px rgba(0, 0, 0, .3) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is(.mj-jj-rules, .mj-jj-chat) { border-radius: 50% !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mj-watermark { color: rgba(255, 236, 170, .14) !important; font-family: var(--cg-font-serif) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mj-discard-board .mg-empty-tip { color: #D5DBEE !important; background: rgba(6, 12, 36, .45) !important; border-radius: 14px !important; }
+
+/* ---------- Texas (real classes: .texas-table / .tx-felt / .tx-pot-chip / .tx-seat-info / .tx-btn-*) ---------- */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView .texas-table { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView .tx-felt {
+  background: radial-gradient(ellipse at 50% 45%, #2E8F62 0%, #1E6B48 62%, #154E35 100%) !important;
+  box-shadow: inset 0 0 0 5px #6B3E16, inset 0 0 0 8px #E8B84A, inset 0 0 40px rgba(0, 0, 0, .35), 0 14px 28px rgba(0, 0, 0, .5) !important;
+  border: 0 !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView .tx-pot-chip {
+  background: rgba(6, 12, 36, .78) !important; color: #F5D06A !important; border: 0 !important; border-radius: 999px !important;
+  box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .55), 0 4px 10px rgba(0, 0, 0, .4) !important; font-family: var(--cg-font-num) !important; font-weight: 900 !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView .tx-seat-info {
+  background: linear-gradient(#1C2F7A, #0C1B4A) !important; color: #F7F3EA !important; border: 0 !important; border-radius: 10px !important;
+  box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .5), 0 4px 10px rgba(0, 0, 0, .35) !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView .tx-seat.is-turn .tx-seat-info { box-shadow: inset 0 0 0 2px #F5D06A, 0 0 16px rgba(245, 208, 106, .6) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView .tx-chips { color: #F5D06A !important; font-family: var(--cg-font-num) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView .tx-dealer { background: #fff !important; color: #1d2438 !important; box-shadow: 0 0 0 2px #E8B84A, 0 2px 4px rgba(0, 0, 0, .4) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView .tx-card { background: linear-gradient(160deg, #fff 0%, #FBF8F0 60%, #EDE6D6 100%) !important; color: #1d2438 !important; box-shadow: 0 0 0 1px rgba(60, 40, 10, .25), 0 3px 6px rgba(0, 0, 0, .32) !important; border: 0 !important; font-family: var(--cg-font-num) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView .tx-card.red-card { color: #D8392B !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView .tx-card.back { background: radial-gradient(circle at 50% 40%, #2B4BA6, #14286E) !important; box-shadow: 0 0 0 1px rgba(0, 0, 0, .4), inset 0 0 0 3px #F7F3EA, 0 3px 6px rgba(0, 0, 0, .35) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView :is(.tx-self-dock, .tx-actions, .table-top) { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView .tx-actions button { border: 0 !important; border-radius: 999px !important; font-weight: 800 !important; letter-spacing: 2px; min-height: 44px !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView .tx-btn-fold { background: var(--cg-btn-red) !important; color: #fff !important; box-shadow: 0 4px 0 var(--cg-btn-red-sh), 0 8px 14px rgba(0, 0, 0, .35), inset 0 2px 0 rgba(255, 255, 255, .45) !important; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView :is(.tx-btn-call, .tx-btn-check) { background: var(--cg-btn-jade) !important; color: #fff !important; box-shadow: 0 4px 0 var(--cg-btn-jade-sh), 0 8px 14px rgba(0, 0, 0, .35), inset 0 2px 0 rgba(255, 255, 255, .45) !important; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView :is(.tx-btn-raise, .tx-btn-bet, .tx-btn-confirm) { background: var(--cg-btn-gold) !important; color: var(--cg-text-on-gold) !important; box-shadow: 0 4px 0 var(--cg-btn-gold-sh), 0 8px 14px rgba(0, 0, 0, .35), inset 0 2px 0 rgba(255, 255, 255, .55) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView .tx-btn-allin { background: var(--cg-btn-orange) !important; color: #fff !important; box-shadow: 0 4px 0 var(--cg-btn-orange-sh), 0 8px 14px rgba(0, 0, 0, .35), inset 0 2px 0 rgba(255, 255, 255, .45) !important; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView .bet-slider-panel { background: rgba(6, 12, 36, .6) !important; border-radius: 999px !important; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .18) !important; border: 0 !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #texasTableView #texasBackBtn { border-radius: 999px !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgActions { width: auto !important; max-width: none !important; background: transparent !important; box-shadow: none !important; border: 0 !important; gap: 10px !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgActions .qq-btn { width: auto !important; min-width: 96px !important; height: 44px !important; padding: 0 16px !important; white-space: nowrap !important; border-radius: 999px !important; border: 0 !important; font-weight: 800 !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgActions .qq-btn-gold { background: var(--cg-btn-gold) !important; color: var(--cg-text-on-gold) !important; box-shadow: 0 4px 0 var(--cg-btn-gold-sh), 0 8px 14px rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.55) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgActions :is(.qq-btn-green, .qq-btn-jade) { background: var(--cg-btn-jade) !important; color: #fff !important; box-shadow: 0 4px 0 var(--cg-btn-jade-sh), 0 8px 14px rgba(0,0,0,.35) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgActions .qq-btn-blue { background: rgba(8,14,40,.6) !important; color: #F7F3EA !important; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.3), 0 6px 12px rgba(0,0,0,.3) !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgActions .qq-btn-red { background: var(--cg-btn-red) !important; color: #fff !important; box-shadow: 0 4px 0 var(--cg-btn-red-sh), 0 8px 14px rgba(0,0,0,.35) !important; }

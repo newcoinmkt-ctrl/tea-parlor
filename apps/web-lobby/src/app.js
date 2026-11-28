@@ -765,6 +765,7 @@ async function boot() {
         renderGame();
         return true;
       },
+      ddzSettleSnapshot: () => ddzSettleSnapshot(),
       toggleCard: (cardId) => toggleCardSelect(cardId),
       selectionPlayState: () => selectionPlayState(),
       play: () => onPlay(),
@@ -5776,16 +5777,28 @@ function renderDdzRooms(variantId = ddzVariant) {
     const selected = room.id === selectedDdzRoomId;
     const selCls = selected ? ' is-selected' : '';
     const primary = idx === 1 ? ' primary-room' : '';
+    const locked = (ddzLane === 'season' ? getCrypto() : appState.ingots) < room.minEntry;
     return (
-      `<button class="room-card room-card-qq p0-room${primary}${selCls}" type="button" data-game-room="doudizhu" data-room="${room.id}" data-ddz-mode="classic" aria-pressed="${selected ? 'true' : 'false'}">`
+      `<button class="room-card room-card-qq p0-room${primary}${selCls}${locked ? ' is-locked' : ''}" type="button" data-game-room="doudizhu" data-room="${room.id}" data-ddz-mode="classic" data-cg-tier="${idx}" aria-pressed="${selected ? 'true' : 'false'}">`
       + `<strong class="room-name-center">${label}</strong>`
       + `<span class="room-meta">底分 ${room.stake} · 入场 ${format(room.minEntry)} ${unit}</span>`
       + `<span class="p0-queue">${queue}</span>`
       + `<span class="room-action">${selected ? '已选' : '进入'}</span>`
+      // chaguan-ui v2 room-card parts (hidden by legacy skin; real ROOMS data)
+      + `<span class="cg-room-base" aria-hidden="true"><small>底分</small><b>${room.stake}</b></span>`
+      + `<span class="cg-room-foot" aria-hidden="true"><i class="cg-room-need">入场 ≥ ${format(room.minEntry)}</i><i class="cg-room-on">${format(room.online || 0)} 人</i></span>`
+      + (idx === 1 ? '<span class="cg-room-tag" aria-hidden="true">推荐</span>' : '')
+      + `<span class="cg-room-lock" aria-hidden="true"></span>`
       + `</button>`
     );
   }).join('');
   paintDdzFieldSelect();
+  // chaguan-ui v2: 「当前金币可进 N 个场次」 hint (real balance vs real minEntry)
+  const cgHint = document.getElementById('ddzCgEnterable');
+  if (cgHint) {
+    const bal = ddzLane === 'season' ? getCrypto() : appState.ingots;
+    cgHint.textContent = String(rooms.filter((r) => bal >= r.minEntry).length);
+  }
 
   const hint = document.querySelector('.p0-dock-hint');
   if (hint) hint.textContent = '快速开始=联网匹配已选场次 · 人机畅玩不经匹配';
@@ -7186,6 +7199,39 @@ function renderJjSettleHud() {
   }
 }
 
+/**
+ * chaguan-ui v2: read-only settle snapshot for the v2 settlement skin.
+ * Pure read of the existing game state — no rule / scoring changes.
+ */
+function ddzSettleSnapshot() {
+  if (!game || game.phase !== 'settle') return null;
+  const scores = game.scores || [game.score || 0, 0, 0];
+  return {
+    me: HUMAN,
+    names: [0, 1, 2].map((i) => NAMES[i] || ''),
+    landlord: game.landlord,
+    landlordWin: !!game.landlordWin,
+    winner: game.winner,
+    scores: [0, 1, 2].map((i) => Number(scores[i]) || 0),
+    remain: [0, 1, 2].map((i) => (game.hands?.[i] || []).map((c) => ({ t: cardText(c), red: !!isRed(c) }))),
+    stake: game.stake || 0,
+    multiplier: game.multiplier || 1,
+    bid: game.currentBid || 0,
+    bombCount: game.bombCount || 0,
+    spring: !!game.spring,
+    doubleProduct: game.doubleProduct || 1,
+    currency: game.currency || 'ingot',
+    online: !!game.online,
+  };
+}
+
+function emitDdzSettle(kind) {
+  try {
+    const detail = kind === 'show' ? ddzSettleSnapshot() : null;
+    window.dispatchEvent(new CustomEvent(kind === 'show' ? 'tp:ddz-settle' : 'tp:ddz-settle-hide', { detail }));
+  } catch (_) { /* skin hook must never break settle */ }
+}
+
 function showDdzResultModal() {
   if (!game || game.phase !== 'settle' || !nodes.ddzModal || ddzSettleShown) return;
   ddzSettleShown = true;
@@ -7260,10 +7306,12 @@ function showDdzResultModal() {
   nodes.ddzModal.hidden = false;
   nodes.ddzModal.removeAttribute('hidden');
   nodes.ddzModal.classList.add('is-open');
+  emitDdzSettle('show');
 }
 
 function hideDdzResultModal() {
   ddzSettleShown = false;
+  emitDdzSettle('hide');
   if (!nodes.ddzModal) return;
   nodes.ddzModal.hidden = true;
   nodes.ddzModal.setAttribute('hidden', '');

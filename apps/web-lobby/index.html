@@ -6,7 +6,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#1a5aab" />
+    <meta name="theme-color" content="#091746" />
     <meta name="format-detection" content="telephone=no" />
     <title>茶馆</title>
     <link rel="stylesheet" href="./src/styles.css?v=play9fin7c" />
@@ -21,6 +21,12 @@
     <link rel="stylesheet" href="./src/niuniu.css?v=play9fin7c" />
     <link rel="stylesheet" href="./src/lobby-ia.css?v=play9fin7c" />
     <link rel="stylesheet" href="./src/themes/tp-bridge.css?v=play9fin7c" />
+    <!-- chaguan-ui v2 skin (flag: ?cgui=v2|legacy · see src/ui/chaguan-v2/config.js) -->
+    <script src="./src/ui/chaguan-v2/boot.js?v=cgv2a"></script>
+    <link rel="stylesheet" href="./src/ui/chaguan-v2/tokens.css?v=cgv2a" />
+    <link rel="stylesheet" href="./src/ui/chaguan-v2/lobby.css?v=cgv2a" />
+    <link rel="stylesheet" href="./src/ui/chaguan-v2/tables.css?v=cgv2a" />
+    <link rel="stylesheet" href="./src/ui/chaguan-v2/stage.css?v=cgv2a" />
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
   <body>
@@ -876,6 +882,7 @@
               <!-- 由 JS 按玩法 Tab 渲染，参照 QQ 斗地主 -->
             </div>
             <p class="p0-field-select" id="ddzFieldSelect" aria-live="polite">已选场次：新手 · 点卡片或快速开始</p>
+            <p class="cg-room-hint" aria-live="polite">当前金币可进 <b id="ddzCgEnterable">0</b> 个场次<br><small>金币不足的场次已上锁 · 可领每日补给（影子金币）</small></p>
 
             <div class="start-strip p0-start-dock">
               <button class="friend-room-button" type="button" data-lobby-action="friend-room">好友房</button>
@@ -2043,5 +2050,6 @@
     <script src="./public/colyseus/colyseus.js"></script>
     <script src="./runtime-config.js"></script>
     <script type="module" src="./src/app.js?v=play9fin7c"></script>
+    <script type="module" src="./src/ui/chaguan-v2/index.js?v=cgv2a"></script>
   </body>
 </html>
