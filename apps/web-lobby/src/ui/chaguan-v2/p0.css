@@ -154,3 +154,11 @@ html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-she
 }
 html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView [data-ad-slot="doudizhu-table-center"] :is(.ad-label, small) { font-size: 10px !important; opacity: .8; }
 html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView [data-ad-slot="doudizhu-table-center"] strong { font-size: 13px !important; letter-spacing: 2px; }
+
+/* ---------------- Ed 定：广告只做「牌桌中央水印」+「牌背」 ----------------
+   No popups, nothing over controls. The slot system stays (elements + data-ad-slot), only placements are gated.
+   settlement top-right (#ddzSettleAd), matching, rails, skin, card-face, costume chips and room-card tags are off. */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#ddzSettleAd, .p0-settle-ad) { display: none !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) [data-ad-slot]:not([data-ad-slot$="-table-center"]):not([data-ad-slot$="-card-back"]) { display: none !important; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView [data-ad-slot="doudizhu-table-center"] { pointer-events: none !important; }
+html[data-cg-ui="v2"][data-ad-watermark="off"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) [data-ad-slot$="-table-center"] { display: none !important; }
