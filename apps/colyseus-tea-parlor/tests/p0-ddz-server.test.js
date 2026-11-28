@@ -14,15 +14,17 @@ async function table(rulesOver, carry) {
   return { t, tick: (ms) => { clock += ms; }, now: () => clock };
 }
 
-test('P0-04 timer seconds come from server config (bid 20s default, override 9s)', async () => {
+test('P0-04 timer seconds come from server config (bid 15s default, override 9s)', async () => {
   const { t, now } = await table();
   const pub = t.publicState('u1');
   if (pub.phase === 'bid' && pub.turn) {
-    assert.equal(pub.turn.seconds, 20);
-    assert.equal(pub.turn.deadline - now(), 20_000);
+    assert.equal(pub.turn.seconds, 15);
+    assert.equal(pub.turn.deadline - now(), 15_000);
   }
-  assert.equal(pub.rules.bidSeconds, 20);
+  assert.equal(pub.rules.bidSeconds, 15);
   assert.equal(pub.rules.playSeconds, 15);
+  assert.equal(pub.rules.leadSeconds, 20);
+  assert.equal(pub.rules.timeoutsToTrustee, 2);
   const { t: t2 } = await table({ ddz: { bidSeconds: 9, playSeconds: 7 } });
   assert.equal(t2.publicState('u1').rules.bidSeconds, 9);
   assert.equal(t2.publicState('u1').rules.playSeconds, 7);
@@ -46,7 +48,19 @@ async function untilHumanTurn(t, phase, follow) {
   return null;
 }
 
-test('P0-04 scenario 1: bid timeout → 不叫 + trustee (cancellable)', async () => {
+/** After a (non-trustee) auto action the table advances to the human's next turn; time that out too. */
+function timeoutNext(t) {
+  for (let i = 0; i < 6; i++) {
+    const c = t.syncTurnClock();
+    if (t.phase === 'settle' || !c) return false;
+    if (t.seats[t.seatOf('u1')].trustee) return false;
+    if (c.seat === t.seatOf('u1')) return t.onTurnTimeout(c.key);
+    t.driveAi();
+  }
+  return false;
+}
+
+test('P0-04 scenario 1: bid timeout → 不叫; trustee only after 2 CONSECUTIVE timeouts (cancellable)', async () => {
   const t = await untilHumanTurn(null, 'bid');
   assert.ok(t, 'found human bid turn');
   const me = t.seatOf('u1');
@@ -54,9 +68,15 @@ test('P0-04 scenario 1: bid timeout → 不叫 + trustee (cancellable)', async (
   assert.equal(t.onTurnTimeout('stale-key'), false, 'stale key ignored');
   assert.equal(t.onTurnTimeout(key), true);
   assert.equal(t.engine.bidScores[me], 0);
-  assert.equal(t.seats[me].trustee, true);
-  assert.equal(t.publicState('u1').myTimeoutTrustee, true);
+  assert.equal(t.seats[me].trustee, false, 'first timeout: auto action only, NOT trustee');
+  assert.equal(t.publicState('u1').myTimeoutStreak, 1);
+  assert.equal(t.publicState('u1').myTimeoutTrustee, false);
+  if (timeoutNext(t)) {
+    assert.equal(t.seats[me].trustee, true, 'second consecutive timeout → 托管');
+    assert.equal(t.publicState('u1').myTimeoutTrustee, true);
+  }
   t.setFullTrustee('u1', false);
+  assert.equal(t.publicState('u1').myTimeoutStreak, 0, 'cancel trustee resets the streak');
   assert.equal(t.seats[me].trustee, false);
   assert.equal(t.publicState('u1').myTimeoutTrustee, false);
 });
@@ -70,7 +90,8 @@ test('P0-04 scenario 2: lead timeout → plays smallest single', async () => {
   t.onTurnTimeout(t.syncTurnClock().key);
   assert.equal(t.engine.hands[me].length <= before - 1, true);
   assert.equal(t.engine.playedByPlayer[me][0].rank, minRank);
-  assert.equal(t.seats[me].trustee, true);
+  assert.equal(t.seats[me].trustee, false, 'first timeout is not trustee');
+  assert.equal(t.seats[me].timeoutStreak, 1);
 });
 
 test('P0-04 scenario 3: follow timeout → 不出 + trustee', async () => {
@@ -97,8 +118,37 @@ test('P0-04 scenario 3: follow timeout → 不出 + trustee', async () => {
   assert.equal(t.onTurnTimeout(key), true);
   assert.equal(t.lastAuto.kind, 'timeout_pass');
   assert.ok(t.engine.playedByPlayer[me].length >= playedBefore);
-  assert.equal(t.seats[me].trustee, true);
+  assert.equal(t.seats[me].trustee, false, 'first timeout is not trustee');
   void passBefore;
+});
+
+test('P0-04 (Ed) lead 20s / follow 15s; own action resets the consecutive-timeout streak', async () => {
+  const t = await untilHumanTurn(null, 'play', false);
+  assert.ok(t);
+  const me = t.seatOf('u1');
+  const c = t.syncTurnClock();
+  assert.equal(c.kind, 'lead');
+  assert.equal(c.seconds, 20);
+  t.onTurnTimeout(c.key);
+  assert.equal(t.seats[me].timeoutStreak, 1);
+  // human plays themselves on the next turn → streak back to 0 (so a later single timeout is NOT trustee)
+  for (let i = 0; i < 6 && t.phase === 'play' && t.engine.getState().currentPlayer !== me; i++) t.driveAi();
+  if (t.phase === 'play' && t.engine.getState().currentPlayer === me) {
+    const st = t.engine.getState();
+    if (st.lastPlay && st.lastPlay.player !== me) t.pass('u1');
+    else t.play('u1', [t.engine.hands[me][0].id]);
+    assert.equal(t.seats[me].timeoutStreak, 0);
+  }
+});
+
+test('P0-04 (Ed) disconnect never forfeits: seat kept, trustee plays, hand finishes, no forfeit config', async () => {
+  const { t } = await table({ reconnect: { forfeitAfterMs: 0 } });
+  assert.equal(t.rules.reconnect.forfeitAfterMs, 0);
+  t.disconnect('u1');
+  t.setFullTrustee('u1', true);
+  t.driveAi();
+  assert.equal(t.phase, 'settle', 'trustee finishes the hand for the dropped player');
+  assert.equal(t.seatOf('u1') >= 0, true, 'seat kept to the end of the hand');
 });
 
 test('P0-02 server settlement uses v2 (breakdown + carry clamp, no negative chips)', async () => {
@@ -135,10 +185,27 @@ test('P0-05 reconnect snapshot restores hand/bottom/multiplier/turn/remaining/co
   assert.deepEqual(after.playedCards.map((c) => c.id), before.playedCards.map((c) => c.id));
   assert.equal(after.offlineSeats[0], false);
   assert.equal(after.rules.trusteeAfterMs, 30000);
+  assert.equal(after.rules.bannerSeconds, 18, '18s = reconnect banner display only');
 });
 
 test('P0-01 server honours allPassPolicy=redeal from config', async () => {
   const { t } = await table({ ddz: { allPassPolicy: 'redeal', maxRedeals: 0 } });
   assert.equal(t.engine.allPassPolicy, 'redeal');
   assert.equal(t.publicState('u1').rules.allPassPolicy, 'redeal');
+});
+
+test('P0-01 (Ed) all pass → redeal ×2, then first bidder is landlord at 1分', async () => {
+  const { t } = await table();
+  assert.equal(t.engine.allPassPolicy, 'redeal');
+  assert.equal(t.engine.maxRedeals, 2);
+  assert.equal(t.engine.allPassFinal, 'starter_landlord');
+});
+
+test('P0-06/07 (Ed) room tiers 10/50/200/1000 + caps 32× novice / 64× others + novice carry ≤ 5000', async () => {
+  const { ROOMS_META } = await import('../src/ddzLogic.js');
+  assert.deepEqual(['novice', 'classic', 'mid', 'high'].map((k) => ROOMS_META[k].stake ?? ROOMS_META[k].baseScore ?? ROOMS_META[k].base), [10, 50, 200, 1000]);
+  const nov = await table(null, 999999);
+  assert.equal(nov.t.carryCap, 5000);
+  assert.equal(nov.t.seats[nov.t.seatOf('u1')].carry, 5000, 'carry clamped to the novice limit');
+  assert.equal(nov.t.publicState('u1').rules.capMultiple, 32);
 });

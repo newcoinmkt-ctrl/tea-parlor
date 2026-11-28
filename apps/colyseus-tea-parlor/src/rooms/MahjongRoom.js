@@ -126,7 +126,7 @@ export class MahjongRoom extends Room {
     this.table.disconnect(uid);
     if (!consented) {
       try {
-        await this.allowReconnection(client, 60);
+        await this.allowReconnection(client, this.table.rules?.reconnect?.holdSeatSeconds || 60);
         this.table.reconnect(uid);
       } catch (_) { /* forfeit seat stays AI-like */ }
     }

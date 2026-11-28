@@ -128,7 +128,7 @@ export class MjTable {
     if (s.kind !== 'human') return false;
     const want = !!on;
     s.fullTrustee = want;
-    if (!want) s.timeoutTrustee = false;
+    if (!want) { s.timeoutTrustee = false; s.timeoutStreak = 0; }
     s.trustee = want;
     if (want) s.connected = true;
     if (want) this._driveAi();
@@ -194,11 +194,12 @@ export class MjTable {
       const cur = this.table.currentPlayer;
       const seat = this.seats[cur];
       // play9fin3a: AI seats OR human full/soft trustee → server auto-plays
-      const auto = seat && (seat.kind === 'ai' || seat.trustee);
+      const auto = seat && (seat.kind === 'ai' || seat.trustee || seat.oneShot);
       if (!seat || !auto) break;
       const hand = this.table.hands[cur];
       const tile = this._pickAiDiscard(hand);
       if (!tile) break;
+      if (seat.oneShot) seat.oneShot = false;
       const r = E.discardTile(this.table, cur, tile.id || tile);
       if (!r?.ok) break;
       // other AI auto-pass claims
@@ -223,6 +224,7 @@ export class MjTable {
     if (this.table.currentPlayer !== seat) throw new Error('not_your_turn');
     const r = eng.discardTile(this.table, seat, tileId);
     if (!r?.ok) throw new Error(r?.reason || 'discard_fail');
+    if (this.seats[seat]) this.seats[seat].timeoutStreak = 0;
     this._afterHuman();
   }
 
@@ -238,6 +240,7 @@ export class MjTable {
     else if (action === 'hu') r = E.applyHu(this.table, seat, { fromDiscard: true });
     else r = E.passClaimsAndNext(this.table);
     if (r && r.ok === false) throw new Error(r.reason || 'call_fail');
+    if (this.seats[seat]) this.seats[seat].timeoutStreak = 0;
     this._afterHuman();
   }
 
@@ -283,7 +286,7 @@ export class MjTable {
 
   syncTurnClock() { return syncClock(this, this.rules.mj.playSeconds); }
 
-  onTurnTimeout(key) { return onClockTimeout(this, key, this.rules.mj.trusteeOnTimeout); }
+  onTurnTimeout(key) { return onClockTimeout(this, key, this.rules.mj.trusteeOnTimeout, this.rules.mj.timeoutsToTrustee); }
 
   driveTimeout() { this._driveAi(); }
 
@@ -312,7 +315,7 @@ export class MjTable {
       turn: (() => { const t = this.syncTurnClock(); return t ? { seat: t.seat, seconds: t.seconds, deadline: t.deadline } : null; })(),
       serverNow: this.now(),
       offlineSeats: this.seats.map((x) => Boolean(x && x.kind === 'human' && !x.connected)),
-      rules: { playSeconds: this.rules.mj.playSeconds, trusteeAfterMs: this.rules.reconnect.trusteeAfterMs, forfeitAfterMs: this.rules.reconnect.forfeitAfterMs },
+      rules: { playSeconds: this.rules.mj.playSeconds, trusteeAfterMs: this.rules.reconnect.trusteeAfterMs, bannerSeconds: this.rules.reconnect.bannerSeconds, forfeitAfterMs: this.rules.reconnect.forfeitAfterMs },
     };
     if (this.phase === 'match' || !this.table) {
       return { ...base, status: '匹配中，等待同桌' };

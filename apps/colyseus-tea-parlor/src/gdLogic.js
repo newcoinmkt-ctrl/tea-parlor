@@ -6,7 +6,7 @@
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
-import { teaRulesFromEnv } from '../../../packages/common/src/tea-rules.js';
+import { teaRulesFromEnv, gdLevelsFor, validateTributeReturn } from '../../../packages/common/src/tea-rules.js';
 import { syncClock, onClockTimeout } from './turnClock.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -105,11 +105,21 @@ function rankLabel(r) {
   return m[r] || String(r);
 }
 
-function patternLabel(p) {
-  if (p === 'double_down') return `双下升${teaRulesFromEnv().gd.doubleDownLevels}`;
-  if (p === 'one_three') return '1+3 升2';
-  if (p === 'one_four') return '1+4 升1';
+function patternLabel(p, rules = teaRulesFromEnv()) {
+  if (p === 'double_down') return `双下升${gdLevelsFor(p, rules)}`;
+  if (p === 'one_three') return `1+3 升${gdLevelsFor(p, rules)}`;
+  if (p === 'one_four') return `1+4 升${gdLevelsFor(p, rules)}`;
   return p || '';
+}
+
+/**
+ * 还贡校验（服务端权威）· Ed：只能还 10 以下（默认 ≤10，tea-rules gd.tributeReturnLimit）。
+ * 进贡/还贡流程在服务端尚未接入（GdTable skipTribute=true，属 P1）；接入时在收到还贡牌时调用本函数。
+ * @param {{rank:number,suit?:number}} card
+ * @param {{gd:{tributeReturnLimit:string}}} [rules]
+ */
+export function validateReturnTribute(card, rules = teaRulesFromEnv()) {
+  return validateTributeReturn(card, rules?.gd?.tributeReturnLimit);
 }
 
 export class GdTable {
@@ -287,7 +297,7 @@ export class GdTable {
     if (s.kind !== 'human') return false;
     const want = !!on;
     s.fullTrustee = want;
-    if (!want) s.timeoutTrustee = false;
+    if (!want) { s.timeoutTrustee = false; s.timeoutStreak = 0; }
     s.trustee = want;
     if (want) s.connected = true;
     if (want) this.driveAi();
@@ -351,6 +361,11 @@ export class GdTable {
         team0Level: this.team0Level,
         team1Level: this.team1Level,
         bankerTeam: this.bankerTeam,
+        levels: {
+          double_down: gdLevelsFor('double_down', this.rules),
+          one_three: gdLevelsFor('one_three', this.rules),
+          one_four: gdLevelsFor('one_four', this.rules),
+        },
       });
     }
     this.currentRank = this.career.currentRank();
@@ -399,6 +414,7 @@ export class GdTable {
     if (cards.length !== ids.length) throw new Error('not_in_hand');
     const r = this._act(seat, cards);
     if (!r.ok) throw new Error(r.reason || 'illegal');
+    if (this.seats[seat]) this.seats[seat].timeoutStreak = 0;
     this.driveAi();
     return r;
   }
@@ -408,6 +424,7 @@ export class GdTable {
     if (seat < 0) throw new Error('not_seated');
     const r = this._act(seat, null);
     if (!r.ok) throw new Error(r.reason || 'illegal');
+    if (this.seats[seat]) this.seats[seat].timeoutStreak = 0;
     this.driveAi();
     return r;
   }
@@ -509,16 +526,14 @@ export class GdTable {
       }
     }
     const rec = this.career.settleHand(order);
-    const progress = eng.settle.calculateLevelProgress(order, { currentLevel: rec.levelBefore });
+    const progress = eng.settle.calculateLevelProgress(order, { currentLevel: rec.levelBefore, levels: this.career.levels });
     const winTeam = rec.winTeam;
-    const mult = progress.pattern === 'double_down' ? (this.rules?.gd?.doubleDownLevels || 3)
-      : progress.pattern === 'one_three' ? 2
-        : 1;
+    const mult = gdLevelsFor(progress.pattern, this.rules);
     const deltas = [0, 1, 2, 3].map((s) => {
       const team = s % 2;
       return team === winTeam ? this.stake * mult : -this.stake * mult;
     });
-    this.message = `结算 · ${patternLabel(progress.pattern)}`;
+    this.message = `结算 · ${patternLabel(progress.pattern, this.rules)}`;
     this.lastRecord = {
       ...rec,
       deltas,
@@ -618,7 +633,9 @@ export class GdTable {
     while (guard++ < 200) {
       if (this.phase === 'settle') return;
       const seat = this.currentSeat;
-      if (this.isWaitingHuman(seat)) return;
+      // one-shot: first timeout → system plays this single turn for the (non-trustee) human
+      if (this.seats[seat]?.oneShot) this.seats[seat].oneShot = false;
+      else if (this.isWaitingHuman(seat)) return;
       const dec = eng.ai.makeGuanDanAIDecision(
         { seat, hand: this.hands[seat] },
         {
@@ -685,7 +702,7 @@ export class GdTable {
 
   syncTurnClock() { return syncClock(this, this.rules.gd.playSeconds); }
 
-  onTurnTimeout(key) { return onClockTimeout(this, key, this.rules.gd.trusteeOnTimeout); }
+  onTurnTimeout(key) { return onClockTimeout(this, key, this.rules.gd.trusteeOnTimeout, this.rules.gd.timeoutsToTrustee); }
 
   driveTimeout() { this.driveAi(); }
 
@@ -790,11 +807,12 @@ export class GdTable {
       myTrustee: me >= 0 ? !!this.seats[me]?.trustee : false,
       myFullTrustee: me >= 0 ? !!this.seats[me]?.fullTrustee : false,
       myTimeoutTrustee: me >= 0 ? !!this.seats[me]?.timeoutTrustee : false,
+      myTimeoutStreak: me >= 0 ? (this.seats[me]?.timeoutStreak || 0) : 0,
       myTeam: me >= 0 ? me % 2 : 0, // P0-08 HUD 我方/对方 levels (settlement.teamLevels is absolute)
       turn: (() => { const t = this.syncTurnClock(); return t ? { seat: rot(t.seat, viewMe), seconds: t.seconds, deadline: t.deadline } : null; })(),
       serverNow: this.now(),
       offlineSeats: rotArr(this.seats.map((x) => Boolean(x && x.kind === 'human' && !x.connected)), viewMe),
-      rules: { playSeconds: this.rules.gd.playSeconds, doubleDownLevels: this.rules.gd.doubleDownLevels, trusteeAfterMs: this.rules.reconnect.trusteeAfterMs, forfeitAfterMs: this.rules.reconnect.forfeitAfterMs },
+      rules: { playSeconds: this.rules.gd.playSeconds, doubleDownLevels: this.rules.gd.doubleDownLevels, trusteeAfterMs: this.rules.reconnect.trusteeAfterMs, bannerSeconds: this.rules.reconnect.bannerSeconds, forfeitAfterMs: this.rules.reconnect.forfeitAfterMs },
       backend: 'colyseus',
       supportedHandTypes: SUPPORTED_HAND_TYPES,
       withdrawable: false,

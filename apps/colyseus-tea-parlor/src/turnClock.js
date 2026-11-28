@@ -18,20 +18,30 @@ export function syncClock(table, seconds) {
   return { key: table.turnKey, seat: table.turnSeat, seconds: table.turnSeconds, deadline: table.turnDeadline };
 }
 
-export function onClockTimeout(table, expectedKey, trusteeOnTimeout = true) {
+export function onClockTimeout(table, expectedKey, trusteeOnTimeout = true, timeoutsToTrustee = 2) {
   if (!expectedKey || expectedKey !== table.turnKey) return false;
   const seat = table.turnSeat;
   if (!table.isWaitingHuman(seat)) return false;
   const s = table.seats[seat];
   if (!s) return false;
-  if (trusteeOnTimeout) {
+  // Ed: 连续 N 次超时（默认 2）才托管；第 1 次仅由系统代打这一手（oneShot），座位仍由本人操作
+  s.timeoutStreak = (s.timeoutStreak || 0) + 1;
+  if (trusteeOnTimeout && s.timeoutStreak >= timeoutsToTrustee) {
     s.trustee = true;
     s.fullTrustee = true;
     s.timeoutTrustee = true;
+  } else {
+    s.oneShot = true;
   }
-  table.lastAuto = { seat, kind: 'timeout_trustee' };
-  table.driveTimeout(seat);
+  table.lastAuto = { seat, kind: s.timeoutTrustee ? 'timeout_trustee' : 'timeout_auto' };
+  try { table.driveTimeout(seat); } finally { s.oneShot = false; }
   return true;
+}
+
+/** Human acted themselves → the consecutive-timeout streak resets. */
+export function resetTimeoutStreak(table, seat) {
+  const s = table.seats?.[seat];
+  if (s) s.timeoutStreak = 0;
 }
 
 /** Room helper: arm a wall-clock setTimeout for the current table turn. */

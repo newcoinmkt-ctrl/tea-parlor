@@ -7,7 +7,7 @@ import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-import { teaRulesFromEnv } from '../../../packages/common/src/tea-rules.js';
+import { teaRulesFromEnv, ddzRoomDef, ddzCapMultiple, ddzCarryCap } from '../../../packages/common/src/tea-rules.js';
 import { computeDdzSettlementV2 } from '../../../packages/doudizhu-engine/src/settlement-v2.js';
 import { timeoutAction, autoLastCard } from '../../../packages/doudizhu-engine/src/timeout-policy.js';
 
@@ -53,10 +53,14 @@ export const FORFEIT_MS = _RULES0.reconnect.forfeitAfterMs;
 
 const AI_NAMES = ['茶友A', '茶友B', '茶友C'];
 
+// Gold rooms come from central tea-rules (底分 10/50/200/1000, Ed 定); stake = 底分, 1 score point = 1 base.
+const _DR = _RULES0.ddz.rooms;
 export const ROOMS_META = {
-  novice: { stake: 100, unit: 1, baseRoomScore: 1 },
-  classic: { stake: 500, unit: 5, baseRoomScore: 5 },
-  friend: { stake: 200, unit: 2, baseRoomScore: 2 },
+  novice: { stake: _DR.novice.base, unit: 1, baseRoomScore: 1 },
+  classic: { stake: _DR.classic.base, unit: 1, baseRoomScore: 1 },
+  mid: { stake: _DR.mid.base, unit: 1, baseRoomScore: 1 },
+  high: { stake: _DR.high.base, unit: 1, baseRoomScore: 1 },
+  friend: { stake: _DR.friend.base, unit: 1, baseRoomScore: 1 },
   c_micro: { stake: 0.5, unit: 1, baseRoomScore: 1 },
   c_std: { stake: 2, unit: 1, baseRoomScore: 2 },
   c_high: { stake: 10, unit: 1, baseRoomScore: 5 },
@@ -117,9 +121,13 @@ export class DdzTable {
     this.aiThinkMs = opts.aiThinkMs ?? 0;
     this._aiNeedsContinue = false;
     this.onAiContinue = typeof opts.onAiContinue === 'function' ? opts.onAiContinue : null;
-    const meta = ROOMS_META[this.roomKey] || ROOMS_META.novice;
+    /** P0 central rules (server-authoritative timers / caps / all-pass policy). */
+    this.rules = opts.rules || teaRulesFromEnv();
+    const goldDef = this.rules.ddz.rooms[this.roomKey];
+    const meta = goldDef ? { stake: goldDef.base, baseRoomScore: 1 } : (ROOMS_META[this.roomKey] || ROOMS_META.novice);
     this.stake = meta.stake;
     this.baseRoomScore = meta.baseRoomScore;
+    this.carryCap = goldDef ? ddzCarryCap(this.rules, this.roomKey) : null;
     this.engine = null;
     this.phase = 'match';
     // Do not start the 3s match-to-deal clock on empty create — clients must not see a dying empty-room clock.
@@ -130,8 +138,6 @@ export class DdzTable {
     this.forfeitScores = null;
     this.settledReason = null;
     this.walletHook = null;
-    /** P0 central rules (server-authoritative timers / caps / all-pass policy). */
-    this.rules = opts.rules || teaRulesFromEnv();
     this.turnKey = null;
     this.turnDeadline = 0;
     this.turnSeconds = 0;
@@ -197,11 +203,17 @@ export class DdzTable {
     return this.remainingMatchMs() >= FRESH_JOIN_MIN_REMAIN_MS;
   }
 
+  /** 新手场携带上限（entryMax）：输赢不超过携带，携带不超过上限；未知携带按上限算。 */
+  _clampCarry(c) {
+    if (this.carryCap == null) return c;
+    return c == null ? this.carryCap : Math.min(c, this.carryCap);
+  }
+
   occupy(uid, name, carry) {
     const existing = this.seatOf(uid);
     if (existing >= 0) {
       this.seats[existing].connected = true;
-      if (carry != null) this.seats[existing].carry = sanitizeCarry(carry);
+      if (carry != null) this.seats[existing].carry = this._clampCarry(sanitizeCarry(carry));
       // play9fin3a: preserve voluntary fullTrustee across re-occupy
       if (!this.seats[existing].fullTrustee) {
         this.seats[existing].trustee = false;
@@ -223,7 +235,8 @@ export class DdzTable {
       fullTrustee: false,
       timeoutTrustee: false,
       disconnectedAt: null,
-      carry: sanitizeCarry(carry),
+      carry: this._clampCarry(sanitizeCarry(carry)),
+      timeoutStreak: 0,
     };
     // Every new human seat during match: full MATCH_MS from now (reconnect path above skips this).
     if (this.humanCount === 1) this.humanIndex = seat;
@@ -296,7 +309,7 @@ export class DdzTable {
     const want = !!on;
     s.fullTrustee = want;
     s.trustee = want;
-    if (!want) s.timeoutTrustee = false;
+    if (!want) { s.timeoutTrustee = false; s.timeoutStreak = 0; }
     // Stay connected: voluntary trustee is not a disconnect soft-park
     if (want) s.connected = true;
     if (want) this.driveAi();
@@ -320,7 +333,7 @@ export class DdzTable {
           trustee: true,
           fullTrustee: false,
           disconnectedAt: null,
-          carry: this.rules?.ddz?.aiCarry > 0 ? this.rules.ddz.aiCarry : null,
+          carry: this._clampCarry(this.rules?.ddz?.aiCarry > 0 ? this.rules.ddz.aiCarry : null),
         };
       }
     }
@@ -364,6 +377,7 @@ export class DdzTable {
       baseRoomScore: this.baseRoomScore,
       allPassPolicy: this.rules.ddz.allPassPolicy,
       maxRedeals: this.rules.ddz.maxRedeals,
+      allPassFinal: this.rules.ddz.allPassFinal,
     });
     this.engine.startGame();
     this.phase = this.engine.phase || 'bid';
@@ -482,7 +496,7 @@ export class DdzTable {
       rockets,
       spring: eng.springKind === 'spring',
       antiSpring: eng.springKind === 'antiSpring',
-      capMultiple: this.rules.ddz.capMultiple,
+      capMultiple: ddzCapMultiple(this.rules, this.roomKey),
       carry: this.seats.map((x) => (x && x.carry != null ? x.carry : null)),
     });
     return this.settleV2;
@@ -609,6 +623,7 @@ export class DdzTable {
       myTrustee: me >= 0 ? !!this.seats[me]?.trustee : false,
       myFullTrustee: me >= 0 ? !!this.seats[me]?.fullTrustee : false,
       myTimeoutTrustee: me >= 0 ? !!this.seats[me]?.timeoutTrustee : false,
+      myTimeoutStreak: me >= 0 ? (this.seats[me]?.timeoutStreak || 0) : 0,
       // ── P0-01/04/05: authoritative snapshot for reconnect restore ──
       bidStarter: rot(st.bidStarter, me),
       redealCount: st.redealCount || 0,
@@ -628,9 +643,12 @@ export class DdzTable {
       rules: {
         bidSeconds: this.rules.ddz.bidSeconds,
         playSeconds: this.rules.ddz.playSeconds,
-        capMultiple: this.rules.ddz.capMultiple,
+        capMultiple: ddzCapMultiple(this.rules, this.roomKey),
+        timeoutsToTrustee: this.rules.ddz.timeoutsToTrustee,
+        leadSeconds: this.rules.ddz.leadSeconds,
         allPassPolicy: this.rules.ddz.allPassPolicy,
         trusteeAfterMs: this.rules.reconnect.trusteeAfterMs,
+        bannerSeconds: this.rules.reconnect.bannerSeconds,
         forfeitAfterMs: this.rules.reconnect.forfeitAfterMs,
       },
       settleV2: (() => {
@@ -688,7 +706,10 @@ export class DdzTable {
     else if (act.kind === 'pass') eng.pass(seat);
     else if (act.kind === 'play') eng.play(seat, act.cards);
     this.lastAuto = { seat, kind: `timeout_${act.kind}` };
-    if (this.rules.ddz.trusteeOnTimeout && this.seats[seat]) {
+    const sObj = this.seats[seat];
+    if (sObj) sObj.timeoutStreak = (sObj.timeoutStreak || 0) + 1;
+    // Ed: 连续 N 次超时（默认 2）才托管；第 1 次只自动出牌/不叫/不出
+    if (this.rules.ddz.trusteeOnTimeout && sObj && sObj.timeoutStreak >= this.rules.ddz.timeoutsToTrustee) {
       this.seats[seat].trustee = true;
       this.seats[seat].fullTrustee = true;
       this.seats[seat].timeoutTrustee = true;
@@ -712,6 +733,7 @@ export class DdzTable {
   bid(uid, score) {
     const seat = this.seatOf(uid);
     if (seat < 0) throw new Error('仅本人可操作');
+    if (this.seats[seat]) this.seats[seat].timeoutStreak = 0;
     if (!this.engine) throw new Error('尚未开局');
     const ok = this.engine.bid(seat, Number(score) || 0);
     if (!ok) throw new Error('叫分无效');
@@ -722,6 +744,7 @@ export class DdzTable {
   play(uid, cardIds) {
     const seat = this.seatOf(uid);
     if (seat < 0) throw new Error('仅本人可操作');
+    if (this.seats[seat]) this.seats[seat].timeoutStreak = 0;
     if (!this.engine) throw new Error('尚未开局');
     const hand = this.engine.hands[seat];
     const cards = cardIds.map((id) => hand.find((c) => c.id === id)).filter(Boolean);
@@ -735,6 +758,7 @@ export class DdzTable {
   pass(uid) {
     const seat = this.seatOf(uid);
     if (seat < 0) throw new Error('仅本人可操作');
+    if (this.seats[seat]) this.seats[seat].timeoutStreak = 0;
     if (!this.engine) throw new Error('尚未开局');
     const ok = this.engine.pass(seat);
     if (!ok) throw new Error('不能不出');
