@@ -8,6 +8,7 @@ import {
   peekDdzReconnect,
   clearDdzReconnect,
 } from './table-session.js';
+import { reconnectDelays, isConsentedClose } from './reconnect-state.js?v=cgp0a';
 
 
 /** play9fin5c: distinguishable room-API error codes for logs */
@@ -27,6 +28,63 @@ function defaultColyseusUrl() { if (typeof window !== 'undefined' && window.TEA_
 
 let client = null;
 let room = null;
+/** P0-05: set before any intentional leave/park so onLeave doesn't auto-reconnect. */
+let manualLeave = false;
+let netStatus = { status: 'online', since: Date.now() };
+
+function emitNet(status, extra = {}) {
+  netStatus = { ...netStatus, status, ...extra };
+  if (status === 'reconnecting') netStatus.since = Date.now();
+  if (status === 'restored') netStatus.restoredAt = Date.now();
+  try { window.dispatchEvent(new CustomEvent('tp:net', { detail: { ...netStatus } })); } catch (_) {}
+}
+
+export function getNetStatus() {
+  return { ...netStatus };
+}
+
+/**
+ * P0-05 · mid-game drop → retry client.reconnect(token) with bounded backoff (≤ forfeit window).
+ * Server keeps the seat (allowReconnection) and the turn clock keeps running; on success we re-bind
+ * the message handlers and ask for a full snapshot, which restores hand/底牌/倍数/行动者/剩余时间/记牌器.
+ */
+function attachAutoReconnect(r, { kind, bind, save, forfeitAfterMs = 60000 }) {
+  if (!r || typeof r.onLeave !== 'function') return;
+  r.onLeave(async (code) => {
+    if (room !== r) return;
+    if (manualLeave || isConsentedClose(code) || lastRoomState?.phase === 'settle') return;
+    const token = r.reconnectionToken;
+    if (!token || !client) { emitNet('lost', { kind }); return; }
+    emitNet('reconnecting', { kind, code });
+    for (const d of reconnectDelays(forfeitAfterMs)) {
+      await new Promise((res) => setTimeout(res, d));
+      if (manualLeave || room !== r) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) continue;
+      try {
+        const nr = await client.reconnect(token);
+        room = nr;
+        bind(nr);
+        save?.(nr);
+        attachAutoReconnect(nr, { kind, bind, save, forfeitAfterMs });
+        try { nr.send('state', {}); } catch (_) {}
+        emitNet('restored', { kind });
+        return;
+      } catch (err) {
+        logRoomApiError(`${kind}_auto_reconnect_retry`, err);
+      }
+    }
+    emitNet('lost', { kind });
+  });
+}
+
+/** Manual retry (e.g. banner tap) after status=lost. */
+export function setNetOffline(off) {
+  if (off && room && netStatus.status === 'online') emitNet('reconnecting', { kind: 'offline' });
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('offline', () => setNetOffline(true));
+}
 let lastRoomState = null;
 const roomListeners = new Set();
 
@@ -69,6 +127,7 @@ export async function connectColyseus(endpoint = defaultColyseusUrl()) {
  * Hard leave (consented) — forfeit / explicit quit. Clears reconnect token.
  */
 export async function leaveColyseus() {
+  manualLeave = true;
   try {
     if (room) {
       try { room.send('quit', {}); } catch (_) {}
@@ -81,6 +140,7 @@ export async function leaveColyseus() {
   lastRoomState = null;
   client = null;
   clearDdzReconnect();
+  manualLeave = false;
 }
 
 /**
@@ -93,9 +153,11 @@ export async function parkColyseus() {
   const uid = prev?.uid || null;
   const phase = lastRoomState?.phase || prev?.phase || null;
   const roomId = room?.roomId || prev?.roomId || null;
+  manualLeave = true;
   try {
     if (room) await room.leave(false);
   } catch (_) {}
+  manualLeave = false;
   room = null;
   // keep client for subsequent reconnect()
   if (tok && uid) {
@@ -124,6 +186,7 @@ export async function startColyseusDdzSession({
   token,
   /** Quick-match must not resume a prior dealt/AI table via reconnection token. */
   fresh = false,
+  carry = null,
 } = {}) {
   await connectColyseus(endpoint);
   const options = {
@@ -133,6 +196,8 @@ export async function startColyseusDdzSession({
     currency,
   };
   if (token) options.token = token;
+  // P0-02: carried chips (积分最小化). Server clamps/sanitizes; wallet-authoritative carry is a server TODO.
+  if (Number.isFinite(Number(carry)) && Number(carry) >= 0) options.carry = Math.floor(Number(carry));
 
   if (fresh) {
     clearDdzReconnect();
@@ -177,16 +242,25 @@ export async function startColyseusDdzSession({
     });
   }
 
-  room.onMessage('room', (msg) => {
-    if (msg?.room) emitRoom(msg.room);
+  const bindDdz = (r) => {
+    r.onMessage('room', (msg) => {
+      if (msg?.room) emitRoom(msg.room);
+    });
+    r.onMessage('error', (msg) => {
+      const err = new Error(msg?.msg || 'colyseus error');
+      err.data = msg;
+      logRoomApiError('ddz_room_message_error', err, { codeHint: msg?.code || msg?.reason });
+    });
+    r.onMessage('hint', () => {});
+    r.onMessage('joined', () => {});
+  };
+  bindDdz(room);
+  manualLeave = false;
+  attachAutoReconnect(room, {
+    kind: 'ddz',
+    bind: bindDdz,
+    save: (nr) => saveDdzReconnect({ uid: options.uid, token: nr.reconnectionToken || null, roomId: nr.roomId || null, roomKey: options.roomKey || null, phase: lastRoomState?.phase || 'play' }),
   });
-  room.onMessage('error', (msg) => {
-    const err = new Error(msg?.msg || 'colyseus error');
-    err.data = msg;
-    logRoomApiError('ddz_room_message_error', err, { codeHint: msg?.code || msg?.reason });
-  });
-  room.onMessage('hint', () => {});
-  room.onMessage('joined', () => {});
 
   // First snapshot may be phase=match — that is success, not a timeout.
   const first = await new Promise((resolve, reject) => {
@@ -344,13 +418,18 @@ export async function startColyseusMjSession({
     }));
   } catch (_) {}
 
-  room.onMessage('room', (msg) => {
-    if (msg?.room) emitRoom(msg.room);
-  });
-  room.onMessage('error', (msg) => {
-    logRoomApiError('mj_room_message_error', msg?.msg || msg, { codeHint: msg?.code || msg?.reason });
-  });
-  room.onMessage('joined', () => {});
+  const bindMj = (r) => {
+    r.onMessage('room', (msg) => {
+      if (msg?.room) emitRoom(msg.room);
+    });
+    r.onMessage('error', (msg) => {
+      logRoomApiError('mj_room_message_error', msg?.msg || msg, { codeHint: msg?.code || msg?.reason });
+    });
+    r.onMessage('joined', () => {});
+  };
+  bindMj(room);
+  manualLeave = false;
+  attachAutoReconnect(room, { kind: 'mj', bind: bindMj });
 
   const first = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -465,13 +544,18 @@ export async function startColyseusGdSession({
     }));
   } catch (_) {}
 
-  room.onMessage('room', (msg) => {
-    if (msg?.room) emitRoom(msg.room);
-  });
-  room.onMessage('error', (msg) => {
-    logRoomApiError('gd_room_message_error', msg?.msg || msg, { codeHint: msg?.code || msg?.reason });
-  });
-  room.onMessage('joined', () => {});
+  const bindGd = (r) => {
+    r.onMessage('room', (msg) => {
+      if (msg?.room) emitRoom(msg.room);
+    });
+    r.onMessage('error', (msg) => {
+      logRoomApiError('gd_room_message_error', msg?.msg || msg, { codeHint: msg?.code || msg?.reason });
+    });
+    r.onMessage('joined', () => {});
+  };
+  bindGd(room);
+  manualLeave = false;
+  attachAutoReconnect(room, { kind: 'gd', bind: bindGd });
 
   const first = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {

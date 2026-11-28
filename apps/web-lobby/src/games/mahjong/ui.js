@@ -464,6 +464,7 @@ export function createMahjongUI(options = {}) {
       el.modal.hidden = true;
       el.modal.setAttribute('hidden', '');
     }
+    try { window.dispatchEvent(new CustomEvent('tp:mj-settle-hide')); } catch (_) { /* ignore */ }
   }
 
   function stopTurnTimer() {
@@ -1506,6 +1507,16 @@ export function createMahjongUI(options = {}) {
       el.modal.hidden = false;
       el.modal.removeAttribute('hidden');
     }
+    // P0-07: feed the unified v2 settlement page (read-only; buttons proxy #mgResultAgain/#mgResultLobby)
+    try {
+      window.dispatchEvent(new CustomEvent('tp:mj-settle', {
+        detail: {
+          kind: 'mj', names: names.slice(), deltas: deltas.map((d) => Number(d) || 0), huOrder: (snap.huOrder || []).slice(),
+          winner: snap.winner, finishedReason: snap.finishedReason || '', modeName: snap.modeName || '', stake: snap.stake || 0,
+          dealer: Number.isInteger(snap.dealer) ? snap.dealer : null, fans: Array.isArray(snap.fans) ? snap.fans : null,
+        },
+      }));
+    } catch (_) { /* skin hook only */ }
     if (!settleReported) {
       settleReported = true;
       clearMjSession('classic');

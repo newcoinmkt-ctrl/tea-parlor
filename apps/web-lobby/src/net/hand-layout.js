@@ -15,7 +15,10 @@ function measureHandAvailable(area) {
   let available = Math.min(dockRect.width || 0, Math.max(0, viewW - 8)) - pad;
   const rightLimit = Math.min(dockRect.right || viewW, viewW - 4);
   const left = areaRect.left || dockRect.left || 0;
-  if (rightLimit > left) available = Math.min(available, rightLimit - left);
+  // P0-09: the area can be narrower / offset inside its dock (avatar gutter) — never pack wider than
+  // its own content box, and keep the last card inside the viewport (content starts after padding).
+  if (areaRect.width > pad + 8) available = Math.min(available, areaRect.width - pad);
+  if (rightLimit > left) available = Math.min(available, rightLimit - left - pad);
   if (available < 8) {
     available = Math.max(0, (dock.clientWidth || 0) - pad);
   }
@@ -133,7 +136,7 @@ export function layoutOverlapRow(area, items, opts = {}) {
   let available = measured.available;
   const left = (area.getBoundingClientRect && area.getBoundingClientRect().left) || 0;
   const maxRight = Math.max(0, window.innerWidth - 6);
-  if (maxRight > left) available = Math.min(available, maxRight - left);
+  if (maxRight > left) available = Math.min(available, maxRight - left - (measured.pad || 0));
   const minW = opts.minW ?? 22;
   const minPeek = opts.minPeek ?? 12;
   const allowScroll = opts.allowScroll !== false;
@@ -183,7 +186,11 @@ export function layoutOverlapRow(area, items, opts = {}) {
   area.style.setProperty("overflow-y", "hidden", "important");
   area.style.setProperty("position", "relative", "important");
   area.style.setProperty("pointer-events", "auto", "important");
-  area.style.setProperty("touch-action", allowScroll ? "pan-x" : "manipulation", "important");
+  // P0-03: when the whole fan fits, claim the gesture (swipe-select must not scroll the page / TG sheet);
+  // only an overflowing fan keeps pan-x so the player can still reach the last card.
+  const fanScrolls = Boolean(allowScroll && (pack.needsScroll || pack.total > available + 0.5));
+  area.style.setProperty("touch-action", fanScrolls ? "pan-x" : "none", "important");
+  area.style.setProperty("overscroll-behavior", "contain", "important");
   area.style.setProperty("z-index", "50", "important");
   area.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
   area.style.removeProperty("grid-template-columns");
