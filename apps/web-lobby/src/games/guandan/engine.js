@@ -408,6 +408,17 @@ export function createGuanDanTable(opts = {}) {
         if (!r.ok) act(seat, null);
       }
     }
+    // P0-08: a lead can never be passed — if the AI pick was invalid, lead the smallest single
+    // (previously the table stalled forever on `must_lead`).
+    if (phase === Phase.PLAY && currentSeat === seat && !lastPlay && hands[seat]?.length) {
+      const h = hint(seat);
+      const cards = h?.cards?.length ? h.cards.map((c) => hands[seat].find((x) => x.id === c.id)).filter(Boolean) : [];
+      const r = cards.length ? act(seat, cards) : { ok: false };
+      if (!r.ok) {
+        const single = [...hands[seat]].sort((a, b) => a.rank - b.rank)[0];
+        act(seat, [single]);
+      }
+    }
     return snapshot(0);
   }
 

@@ -5,6 +5,8 @@
 import { createGuanDanTable, cardText, Phase, isWild } from './engine.js';
 import { fitAllHands } from '../../net/hand-layout.js';
 import { stripGuandanChrome } from '../../net/strip-gd-chrome.js';
+import { bestGuanDanHand, canSuppress, isBombLike } from '/vendor/guandan-engine/index.js';
+import { gdHintList, gdNextHint, gdViewModel, gdCardFace } from '../../net/gd-p0.js?v=cgp0a';
 
 let _instance = null;
 
@@ -34,6 +36,10 @@ export function createGuanDanUI(options = {}) {
   let rawOrder = [];
   let online = false;
   let serverSnap = null;
+  // P0-08 v2 skin state (passes this trick + hint cycle)
+  let passedSeats = new Set();
+  let prevTurn = null;
+  let hintKey = null;
 
   const root = document.getElementById('multiGameView');
   if (!root) throw new Error('multiGameView missing');
@@ -219,6 +225,7 @@ export function createGuanDanUI(options = {}) {
 
   function hide() {
     stopAi();
+    try { window.dispatchEvent(new CustomEvent('tp:gd-hide')); } catch (_) { /* ignore */ }
     hideResult();
     stripGuandanChrome(root);
     if (el.hand) el.hand.innerHTML = '';
@@ -289,6 +296,10 @@ export function createGuanDanUI(options = {}) {
       humanReturn: false,
       myTrustee: !!snap.myTrustee,
       myFullTrustee: !!snap.myFullTrustee,
+      myTeam: Number.isInteger(snap.myTeam) ? snap.myTeam : 0,
+      turn: snap.turn || null,
+      serverNow: snap.serverNow || 0,
+      offlineSeats: snap.offlineSeats || [],
     };
     if (snap.phase === 'match') {
       serverSnap.phase = 'play';
@@ -716,6 +727,7 @@ export function createGuanDanUI(options = {}) {
     }
     if (el.settleRow) el.settleRow.hidden = !settling;
     if (el.modal) el.modal.hidden = true;
+    emitGdState(snap);
     try {
       requestAnimationFrame(() => {
         try { fitAllHands(root); } catch (_) {}
@@ -723,9 +735,78 @@ export function createGuanDanUI(options = {}) {
     } catch (_) {}
   }
 
+  /* ---------- P0-08: v2 skin feed + actions (skin never owns rules) ---------- */
+  function trackPasses(snap) {
+    if (!snap.lastPlay || snap.phase !== Phase.PLAY) { passedSeats = new Set(); prevTurn = snap.currentSeat; return; }
+    if (prevTurn != null && prevTurn !== snap.currentSeat && prevTurn !== snap.lastPlay.seat && !snap.seatPlays?.[prevTurn]) passedSeats.add(prevTurn);
+    if (snap.seatPlays) snap.seatPlays.forEach((p, i) => { if (p) passedSeats.delete(i); });
+    prevTurn = snap.currentSeat;
+  }
+  function orderedHand(snap) {
+    const hand = (snap.hands?.[0] || []).filter((c) => !c.hidden);
+    return groupHand(hand, snap.currentRank).flatMap((g) => g.cards);
+  }
+  function clockLeft(snap) {
+    if (online && snap.turn?.deadline) {
+      const skew = snap.serverNow ? Date.now() - snap.serverNow : 0;
+      return Math.max(0, Math.ceil((snap.turn.deadline + skew - Date.now()) / 1000));
+    }
+    return turnLeft;
+  }
+  function emitGdState(snap) {
+    try {
+      trackPasses(snap);
+      const vm = gdViewModel(snap, { turnLeft: clockLeft(snap), passedSeats: [...passedSeats] });
+      const hand = orderedHand(snap).map((c) => ({ id: c.id, ...gdCardFace(c, snap.currentRank) }));
+      window.dispatchEvent(new CustomEvent('tp:gd-state', {
+        detail: { ...vm, turnEndsAt: vm.clock != null && vm.myTurn ? Date.now() + vm.clock * 1000 : null, hand, remainMeter: snap.remainMeter || {}, selected: [...selected], canSelect: Boolean(snap.humanTurn || snap.humanReturn), arrangeMode, roomLabel, online },
+      }));
+    } catch (_) { /* skin hook only */ }
+  }
+  function hintNow() {
+    const snap = getSnap();
+    if (!snap?.humanTurn) return false;
+    const hand = (snap.hands?.[0] || []).filter((c) => !c.hidden);
+    const lastCards = snap.lastPlay && snap.lastPlay.seat !== 0 ? snap.lastPlay.cards : null;
+    const list = gdHintList(hand, lastCards, snap.currentRank, { bestGuanDanHand, canSuppress, isBombLike });
+    const nx = gdNextHint(list, hintKey);
+    if (!nx) { if (el.status) el.status.textContent = '没有能压过的牌，请点不出'; return false; }
+    hintKey = nx.key;
+    selected = new Set(nx.ids);
+    render();
+    return true;
+  }
+  const api = {
+    toggle(id) {
+      const snap = getSnap();
+      if (!snap || !(snap.humanTurn || snap.humanReturn)) return;
+      const btn = el.hand?.querySelector(`[data-card-id="${CSS.escape(String(id))}"]`);
+      if (btn) btn.click();
+    },
+    clear() { selected = new Set(); hintKey = null; render(); },
+    play() { hintKey = null; el.actions?.querySelector('[data-gd="play"]')?.click(); },
+    pass() { hintKey = null; el.actions?.querySelector('[data-gd="pass"]')?.click(); },
+    hint: hintNow,
+    arrange() { arrangeMode = arrangeMode === 'auto' ? 'raw' : 'auto'; render(); },
+    trustee() { root.querySelector('#mgTrusteeBtn')?.click(); },
+    exit() { el.back?.click(); },
+    state() { return getSnap(); },
+  };
+  try { window.__tpGd = api; } catch (_) { /* ignore */ }
+
   function showSettle(snap) {
     const rec = snap.lastRecord;
     if (!rec) return;
+    // P0-07: feed the unified v2 settlement page (read-only; buttons proxy #mgResultAgain/#mgResultLobby)
+    try {
+      window.dispatchEvent(new CustomEvent('tp:gd-settle', {
+        detail: {
+          kind: 'gd', names: (rec.names || snap.names || []).slice(), deltas: (rec.deltas || []).map((d) => Number(d) || 0),
+          finishOrder: (rec.finishOrder || []).slice(), pattern: rec.pattern || rec.progress?.pattern || '', winnerTeam: rec.winnerTeam,
+          currentRank: rec.currentRank, nextRank: rec.nextRank, stake: rec.stake || 0, levels: rec.levels || null, round: rec.handIndex ?? rec.round ?? '',
+        },
+      }));
+    } catch (_) { /* skin hook only */ }
     if (!settleReported) {
       settleReported = true;
       opts.onSettle({
@@ -741,6 +822,7 @@ export function createGuanDanUI(options = {}) {
 
   function hideResult() {
     if (el.modal) el.modal.hidden = true;
+    try { window.dispatchEvent(new CustomEvent('tp:gd-settle-hide')); } catch (_) { /* ignore */ }
     root.classList.remove('gd-settling');
     const pill = root.querySelector('.gd-again-pill');
     if (pill) pill.hidden = true;
