@@ -3,6 +3,7 @@
  * 消息协议与 H5 guandan snapshot 同构
  */
 import colyseus from 'colyseus';
+import { armRoomClock, clearRoomClock } from '../turnClock.js';
 import { verifySessionToken } from '@tea-parlor/session-auth';
 import {
   GdTable,
@@ -356,7 +357,16 @@ export class GuandanRoom extends Room {
 
   _broadcast() {
     for (const c of this.clients) this._push(c);
+    // P0-04 server turn clock (timeout → trustee + AI acts)
+    armRoomClock(this, () => this.table?.syncTurnClock?.(), (key) => {
+      if (this.table?.onTurnTimeout?.(key)) this._broadcast();
+    });
   }
+
+  onDispose() {
+    clearRoomClock(this);
+  }
+
 
   _push(client) {
     if (!this.table) return;

@@ -5,6 +5,8 @@
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
+import { teaRulesFromEnv } from '../../../packages/common/src/tea-rules.js';
+import { syncClock, onClockTimeout } from './turnClock.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let eng = null;
@@ -29,6 +31,7 @@ export class MjTable {
     this.roomKey = opts.roomKey || 'tuidaohu';
     this.mode = opts.mode || 'xuezhan';
     this.now = typeof opts.now === 'function' ? opts.now : () => Date.now();
+    this.rules = opts.rules || teaRulesFromEnv();
     this.matchMs = opts.matchMs ?? MJ_MATCH_MS;
     this.minHumansBeforeAi = opts.minHumansBeforeAi ?? MJ_DUAL_MIN_HUMANS;
     this.phase = 'match'; // match | play | settle
@@ -125,6 +128,7 @@ export class MjTable {
     if (s.kind !== 'human') return false;
     const want = !!on;
     s.fullTrustee = want;
+    if (!want) s.timeoutTrustee = false;
     s.trustee = want;
     if (want) s.connected = true;
     if (want) this._driveAi();
@@ -265,6 +269,24 @@ export class MjTable {
     };
   }
 
+  /** P0-04 turn identity for the server clock */
+  currentTurn() {
+    if (this.phase !== 'play' || !this.table) return null;
+    const cur = this.table.currentPlayer;
+    return { seat: cur, key: `mj:${cur}:${this.table.wall?.length || 0}:${this.table.hands?.[cur]?.length || 0}` };
+  }
+
+  isWaitingHuman(seat) {
+    const s = this.seats[seat];
+    return Boolean(s && s.kind === 'human' && s.connected !== false && !s.trustee);
+  }
+
+  syncTurnClock() { return syncClock(this, this.rules.mj.playSeconds); }
+
+  onTurnTimeout(key) { return onClockTimeout(this, key, this.rules.mj.trusteeOnTimeout); }
+
+  driveTimeout() { this._driveAi(); }
+
   publicState(uid) {
     const seat = this.seatOf(uid);
     const names = this.seats.map((s) => s?.name || '空位');
@@ -286,6 +308,11 @@ export class MjTable {
       } : null)),
       myTrustee: seat >= 0 ? !!this.seats[seat]?.trustee : false,
       myFullTrustee: seat >= 0 ? !!this.seats[seat]?.fullTrustee : false,
+      myTimeoutTrustee: seat >= 0 ? !!this.seats[seat]?.timeoutTrustee : false,
+      turn: (() => { const t = this.syncTurnClock(); return t ? { seat: t.seat, seconds: t.seconds, deadline: t.deadline } : null; })(),
+      serverNow: this.now(),
+      offlineSeats: this.seats.map((x) => Boolean(x && x.kind === 'human' && !x.connected)),
+      rules: { playSeconds: this.rules.mj.playSeconds, trusteeAfterMs: this.rules.reconnect.trusteeAfterMs, forfeitAfterMs: this.rules.reconnect.forfeitAfterMs },
     };
     if (this.phase === 'match' || !this.table) {
       return { ...base, status: '匹配中，等待同桌' };

@@ -6,6 +6,8 @@
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
+import { teaRulesFromEnv } from '../../../packages/common/src/tea-rules.js';
+import { syncClock, onClockTimeout } from './turnClock.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const MATCH_MS_DEFAULT = 3_000;
@@ -104,7 +106,7 @@ function rankLabel(r) {
 }
 
 function patternLabel(p) {
-  if (p === 'double_down') return '双下升3';
+  if (p === 'double_down') return `双下升${teaRulesFromEnv().gd.doubleDownLevels}`;
   if (p === 'one_three') return '1+3 升2';
   if (p === 'one_four') return '1+4 升1';
   return p || '';
@@ -116,6 +118,7 @@ export class GdTable {
     this.roomKey = opts.roomKey || 'novice';
     this.currency = opts.currency || 'ingot';
     this.now = typeof opts.now === 'function' ? opts.now : () => Date.now();
+    this.rules = opts.rules || teaRulesFromEnv();
     this.matchMs = opts.matchMs ?? (
       (opts.roomKey === 'friend' || String(opts.roomKey || '').startsWith('dual_'))
         ? FRIEND_MATCH_MS
@@ -284,6 +287,7 @@ export class GdTable {
     if (s.kind !== 'human') return false;
     const want = !!on;
     s.fullTrustee = want;
+    if (!want) s.timeoutTrustee = false;
     s.trustee = want;
     if (want) s.connected = true;
     if (want) this.driveAi();
@@ -507,7 +511,7 @@ export class GdTable {
     const rec = this.career.settleHand(order);
     const progress = eng.settle.calculateLevelProgress(order, { currentLevel: rec.levelBefore });
     const winTeam = rec.winTeam;
-    const mult = progress.pattern === 'double_down' ? 3
+    const mult = progress.pattern === 'double_down' ? (this.rules?.gd?.doubleDownLevels || 3)
       : progress.pattern === 'one_three' ? 2
         : 1;
     const deltas = [0, 1, 2, 3].map((s) => {
@@ -672,6 +676,19 @@ export class GdTable {
     return counts;
   }
 
+  /** P0-04 turn identity for the server clock */
+  currentTurn() {
+    if (this.phase !== 'play' || this.forfeitScores) return null;
+    const total = this.hands.reduce((a, h) => a + h.length, 0);
+    return { seat: this.currentSeat, key: `gd:${this.currentSeat}:${total}:${this.lastPlay?.seat ?? 'x'}:${this.finished.length}` };
+  }
+
+  syncTurnClock() { return syncClock(this, this.rules.gd.playSeconds); }
+
+  onTurnTimeout(key) { return onClockTimeout(this, key, this.rules.gd.trusteeOnTimeout); }
+
+  driveTimeout() { this.driveAi(); }
+
   publicState(uid) {
     const me = this.seatOf(uid);
     const names = this.names.slice();
@@ -772,6 +789,11 @@ export class GdTable {
       skipTribute: true,
       myTrustee: me >= 0 ? !!this.seats[me]?.trustee : false,
       myFullTrustee: me >= 0 ? !!this.seats[me]?.fullTrustee : false,
+      myTimeoutTrustee: me >= 0 ? !!this.seats[me]?.timeoutTrustee : false,
+      turn: (() => { const t = this.syncTurnClock(); return t ? { seat: rot(t.seat, viewMe), seconds: t.seconds, deadline: t.deadline } : null; })(),
+      serverNow: this.now(),
+      offlineSeats: rotArr(this.seats.map((x) => Boolean(x && x.kind === 'human' && !x.connected)), viewMe),
+      rules: { playSeconds: this.rules.gd.playSeconds, doubleDownLevels: this.rules.gd.doubleDownLevels, trusteeAfterMs: this.rules.reconnect.trusteeAfterMs, forfeitAfterMs: this.rules.reconnect.forfeitAfterMs },
       backend: 'colyseus',
       supportedHandTypes: SUPPORTED_HAND_TYPES,
       withdrawable: false,

@@ -7,6 +7,9 @@ import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import { teaRulesFromEnv } from '../../../packages/common/src/tea-rules.js';
+import { computeDdzSettlementV2 } from '../../../packages/doudizhu-engine/src/settlement-v2.js';
+import { timeoutAction, autoLastCard } from '../../../packages/doudizhu-engine/src/timeout-policy.js';
 
 /** Product ≤3s AI fill (play9v3b / play9match3). Env MATCH_MS may lower further; never above 3000. */
 export const MATCH_MS_DEFAULT = 3_000;
@@ -39,8 +42,10 @@ export function aiThinkDelayMs(random = Math.random) {
 export const EMPTY_ROOM_MS = 45_000;
 /** New humans need ≥ this much match window left; else reject so joinOrCreate opens fresh (only near expiry). */
 export const FRESH_JOIN_MIN_REMAIN_MS = 1_000;
-export const TRUSTEE_MS = 30_000;
-export const FORFEIT_MS = 60_000;
+/** P0-05: reconnect windows now come from central tea-rules (defaults 30s / 60s = previous constants). */
+const _RULES0 = teaRulesFromEnv();
+export const TRUSTEE_MS = _RULES0.reconnect.trusteeAfterMs;
+export const FORFEIT_MS = _RULES0.reconnect.forfeitAfterMs;
 
 const AI_NAMES = ['茶友A', '茶友B', '茶友C'];
 
@@ -63,6 +68,13 @@ async function loadEngine() {
   engineMod = await import(pathToFileURL(path.join(root, 'engine.js')).href);
   aiMod = await import(pathToFileURL(path.join(root, 'ai.js')).href);
   rulesMod = await import(pathToFileURL(path.join(root, 'rules.js')).href);
+}
+
+/** Carry (携带筹码) for 积分最小化. null = unknown/unbounded. TODO(wallet): read authoritative balance. */
+export function sanitizeCarry(v) {
+  if (v == null || v === '') return null;
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
 let _rid = 1;
@@ -114,6 +126,12 @@ export class DdzTable {
     this.forfeitScores = null;
     this.settledReason = null;
     this.walletHook = null;
+    /** P0 central rules (server-authoritative timers / caps / all-pass policy). */
+    this.rules = opts.rules || teaRulesFromEnv();
+    this.turnKey = null;
+    this.turnDeadline = 0;
+    this.turnSeconds = 0;
+    this.settleV2 = null;
     this.ready = this._boot(opts);
   }
 
@@ -175,10 +193,11 @@ export class DdzTable {
     return this.remainingMatchMs() >= FRESH_JOIN_MIN_REMAIN_MS;
   }
 
-  occupy(uid, name) {
+  occupy(uid, name, carry) {
     const existing = this.seatOf(uid);
     if (existing >= 0) {
       this.seats[existing].connected = true;
+      if (carry != null) this.seats[existing].carry = sanitizeCarry(carry);
       // play9fin3a: preserve voluntary fullTrustee across re-occupy
       if (!this.seats[existing].fullTrustee) {
         this.seats[existing].trustee = false;
@@ -198,7 +217,9 @@ export class DdzTable {
       connected: true,
       trustee: false,
       fullTrustee: false,
+      timeoutTrustee: false,
       disconnectedAt: null,
+      carry: sanitizeCarry(carry),
     };
     // Every new human seat during match: full MATCH_MS from now (reconnect path above skips this).
     if (this.humanCount === 1) this.humanIndex = seat;
@@ -271,6 +292,7 @@ export class DdzTable {
     const want = !!on;
     s.fullTrustee = want;
     s.trustee = want;
+    if (!want) s.timeoutTrustee = false;
     // Stay connected: voluntary trustee is not a disconnect soft-park
     if (want) s.connected = true;
     if (want) this.driveAi();
@@ -294,6 +316,7 @@ export class DdzTable {
           trustee: true,
           fullTrustee: false,
           disconnectedAt: null,
+          carry: this.rules?.ddz?.aiCarry > 0 ? this.rules.ddz.aiCarry : null,
         };
       }
     }
@@ -330,10 +353,13 @@ export class DdzTable {
     await loadEngine();
     this.forfeitScores = null;
     this.settledReason = null;
+    this.settleV2 = null;
     this.engine = new engineMod.DoudizhuEngine({
       playerNames: this.names.slice(),
       humanIndex: this.humanIndex,
       baseRoomScore: this.baseRoomScore,
+      allPassPolicy: this.rules.ddz.allPassPolicy,
+      maxRedeals: this.rules.ddz.maxRedeals,
     });
     this.engine.startGame();
     this.phase = this.engine.phase || 'bid';
@@ -390,7 +416,15 @@ export class DdzTable {
       }
       if (eng.phase === engineMod.Phase.PLAY) {
         const seat = eng.currentPlayer;
-        if (this.isWaitingHuman(seat)) return;
+        if (this.isWaitingHuman(seat)) {
+          // P0-04: 剩最后 1 张且合法 → 系统自动出
+          if (this.rules.ddz.autoPlayLastCard && eng.hands[seat].length === 1) {
+            const prevH = eng.lastPlay && eng.lastPlay.player !== seat ? eng.lastPlay.hand : null;
+            const auto = autoLastCard({ hand: eng.hands[seat], prevHand: prevH, parseHand: rulesMod?.parseHand, canBeat: rulesMod?.canBeat });
+            if (auto) { eng.play(seat, auto.cards); this.lastAuto = { seat, kind: 'last_card' }; continue; }
+          }
+          return;
+        }
         const prev =
           eng.lastPlay && eng.lastPlay.player !== seat ? eng.lastPlay.hand : null;
         const decision = aiMod.decidePlay({
@@ -424,10 +458,38 @@ export class DdzTable {
     this._syncPhase();
   }
 
+  /** P0-02: server-authoritative settlement v2 (倍数明细 + 封顶 + 积分最小化). */
+  _settleV2() {
+    const eng = this.engine;
+    if (!eng?.settlement || this.forfeitScores) return null;
+    if (this.settleV2) return this.settleV2;
+    const st = eng.settlement;
+    if (st.draw) {
+      this.settleV2 = { version: 2, draw: true, reason: st.reason, deltas: [0, 0, 0], items: [], untriggered: [], formulas: ['', '', ''], roomBase: this.stake };
+      return this.settleV2;
+    }
+    const rockets = eng.rocketCount || 0;
+    this.settleV2 = computeDdzSettlementV2({
+      landlord: eng.landlordIndex,
+      landlordWin: st.winnerIndex === eng.landlordIndex,
+      roomBase: this.stake,
+      bid: eng.baseScore || 1,
+      bombs: Math.max(0, (eng.bombCount || 0) - rockets),
+      rockets,
+      spring: eng.springKind === 'spring',
+      antiSpring: eng.springKind === 'antiSpring',
+      capMultiple: this.rules.ddz.capMultiple,
+      carry: this.seats.map((x) => (x && x.carry != null ? x.carry : null)),
+    });
+    return this.settleV2;
+  }
+
   _scoresForPublic() {
     if (this.forfeitScores) return this.forfeitScores.slice();
     const eng = this.engine;
     if (!eng?.settlement) return null;
+    const v2 = this._settleV2();
+    if (v2) return v2.deltas.slice();
     const s = eng.settlement;
     let raw = null;
     if (Array.isArray(s.scores)) raw = s.scores;
@@ -542,8 +604,103 @@ export class DdzTable {
       // play9fin3a: client syncs UI from server; forbid pure client auto-play online
       myTrustee: me >= 0 ? !!this.seats[me]?.trustee : false,
       myFullTrustee: me >= 0 ? !!this.seats[me]?.fullTrustee : false,
+      myTimeoutTrustee: me >= 0 ? !!this.seats[me]?.timeoutTrustee : false,
+      // ── P0-01/04/05: authoritative snapshot for reconnect restore ──
+      bidStarter: rot(st.bidStarter, me),
+      redealCount: st.redealCount || 0,
+      baseScore: st.baseScore || st.currentBid || 0,
+      rocketCount: st.rocketCount || 0,
+      springKind: st.springKind || null,
+      turn: (() => {
+        const t = this.syncTurnClock();
+        return t ? { seat: rot(t.seat, me), kind: t.kind, seconds: t.seconds, deadline: t.deadline } : null;
+      })(),
+      serverNow: this.now(),
+      offlineSeats: rotArr(this.seats.map((x) => Boolean(x && x.kind === 'human' && !x.connected)), me < 0 ? 0 : me),
+      cardCounter: me >= 0 ? this.cardCounterFor(me) : null,
+      lastAuto: this.lastAuto ? { seat: rot(this.lastAuto.seat, me), kind: this.lastAuto.kind } : null,
+      rules: {
+        bidSeconds: this.rules.ddz.bidSeconds,
+        playSeconds: this.rules.ddz.playSeconds,
+        capMultiple: this.rules.ddz.capMultiple,
+        allPassPolicy: this.rules.ddz.allPassPolicy,
+        trusteeAfterMs: this.rules.reconnect.trusteeAfterMs,
+        forfeitAfterMs: this.rules.reconnect.forfeitAfterMs,
+      },
+      settleV2: (() => {
+        const v = this._settleV2();
+        if (!v) return null;
+        return { ...v, deltas: rotArr(v.deltas, me < 0 ? 0 : me), shares: v.shares ? rotArr(v.shares, me < 0 ? 0 : me) : null, formulas: rotArr(v.formulas, me < 0 ? 0 : me), carryLimited: v.carryLimited ? rotArr(v.carryLimited, me < 0 ? 0 : me) : null, farmerDoubles: v.farmerDoubles ? rotArr(v.farmerDoubles, me < 0 ? 0 : me) : null, carry: v.carry ? rotArr(v.carry, me < 0 ? 0 : me) : null, landlordIndex: v.landlordIndex != null ? rot(v.landlordIndex, me) : null };
+      })(),
       backend: 'colyseus',
     };
+  }
+
+  /**
+   * P0-04 · current turn identity + server deadline. A new key (phase:seat:counter) restarts the clock.
+   * Seconds from central rules: bidSeconds / leadSeconds / playSeconds.
+   */
+  syncTurnClock() {
+    const eng = this.engine;
+    if (!eng || this.phase === 'match' || this.phase === 'settle' || this.forfeitScores) {
+      this.turnKey = null; this.turnDeadline = 0; this.turnSeconds = 0;
+      return null;
+    }
+    const st = eng.getState();
+    let seat = -1; let secs = 0; let kind = '';
+    if (st.phase === 'bid') { seat = st.bidTurn; secs = this.rules.ddz.bidSeconds; kind = 'bid'; }
+    else if (st.phase === 'play') {
+      seat = st.currentPlayer;
+      const lead = !st.lastPlay || st.lastPlay.player === seat;
+      secs = lead ? this.rules.ddz.leadSeconds : this.rules.ddz.playSeconds;
+      kind = lead ? 'lead' : 'follow';
+    }
+    if (seat < 0) return null;
+    const played = (st.turnPlayCount || []).reduce((a, b) => a + b, 0);
+    const key = `${st.phase}:${seat}:${(st.bidScores || []).join('')}:${played}:${st.passCount || 0}:${st.redealCount || 0}`;
+    if (key !== this.turnKey) {
+      this.turnKey = key;
+      this.turnSeconds = secs;
+      this.turnDeadline = this.now() + secs * 1000;
+      this.turnKind = kind;
+      this.turnSeat = seat;
+    }
+    return { key: this.turnKey, seat, deadline: this.turnDeadline, seconds: this.turnSeconds, kind: this.turnKind };
+  }
+
+  /** P0-04 · server timeout: 叫分→不叫；首出→最小单；跟牌→不出；随后进入托管（可一键取消）。 */
+  onTurnTimeout(expectedKey) {
+    const eng = this.engine;
+    if (!eng || this.forfeitScores || expectedKey !== this.turnKey) return false;
+    const st = eng.getState();
+    const seat = this.turnSeat;
+    if (!this.isWaitingHuman(seat)) return false;
+    const mustFollow = st.phase === 'play' && st.lastPlay && st.lastPlay.player !== seat;
+    const act = timeoutAction({ phase: st.phase, hand: eng.hands[seat], mustFollow: !!mustFollow });
+    if (!act) return false;
+    if (act.kind === 'bid') eng.bid(seat, 0);
+    else if (act.kind === 'pass') eng.pass(seat);
+    else if (act.kind === 'play') eng.play(seat, act.cards);
+    this.lastAuto = { seat, kind: `timeout_${act.kind}` };
+    if (this.rules.ddz.trusteeOnTimeout && this.seats[seat]) {
+      this.seats[seat].trustee = true;
+      this.seats[seat].fullTrustee = true;
+      this.seats[seat].timeoutTrustee = true;
+    }
+    this.driveAi();
+    this._syncPhase();
+    return true;
+  }
+
+  /** P0-05 · 记牌器数据（剩余未见牌，按点数）— 从当前玩家视角，断线重连可完整恢复。 */
+  cardCounterFor(seat) {
+    const eng = this.engine;
+    if (!eng || seat < 0) return null;
+    const counts = {};
+    for (let r = 3; r <= 17; r++) counts[r] = r >= 16 ? 1 : 4;
+    const seen = [...(eng.hands[seat] || []), ...((eng.playedByPlayer || []).flat())];
+    for (const c of seen) if (counts[c.rank] != null) counts[c.rank] -= 1;
+    return counts;
   }
 
   bid(uid, score) {

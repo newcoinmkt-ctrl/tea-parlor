@@ -2,6 +2,7 @@
  * Colyseus Room · 麻将双人同桌（推倒胡/血战） play9fin1b
  */
 import colyseus from 'colyseus';
+import { armRoomClock, clearRoomClock } from '../turnClock.js';
 import { verifySessionToken } from '@tea-parlor/session-auth';
 import { MjTable, MJ_MATCH_MS } from '../mjLogic.js';
 
@@ -186,5 +187,14 @@ export class MahjongRoom extends Room {
 
   _broadcast() {
     for (const client of this.clients) this._push(client);
+    // P0-04 server turn clock (timeout → trustee + AI acts)
+    armRoomClock(this, () => this.table?.syncTurnClock?.(), (key) => {
+      if (this.table?.onTurnTimeout?.(key)) this._broadcast();
+    });
   }
+
+  onDispose() {
+    clearRoomClock(this);
+  }
+
 }

@@ -151,7 +151,7 @@ export class DoudizhuRoom extends Room {
         client.send('error', { msg: 'match_window_stale', detail: 'matching room nearly expired' });
         throw new Error('match_window_stale');
       }
-      const seat = this.table.occupy(uid, name);
+      const seat = this.table.occupy(uid, name, options.carry);
       if (seat < 0) {
         throw new Error('room_full');
       }
@@ -399,6 +399,43 @@ export class DoudizhuRoom extends Room {
 
   _broadcast() {
     for (const c of this.clients) this._push(c);
+    this._armTurnTimer();
+  }
+
+  /** P0-04 · server-authoritative turn clock (wall-clock; patchRate=null so no Colyseus clock ticks). */
+  _armTurnTimer() {
+    const t = this.table?.syncTurnClock?.();
+    if (!t) { this._clearTurnTimer(); return; }
+    if (this._turnTimerKey === t.key && this._turnTimerHandle) return;
+    this._clearTurnTimer();
+    this._turnTimerKey = t.key;
+    const delay = Math.max(0, t.deadline - Date.now()) + 150;
+    this._turnTimerHandle = setTimeout(async () => {
+      this._turnTimerHandle = null;
+      try {
+        if (!this.table) return;
+        const acted = this.table.onTurnTimeout(t.key);
+        if (acted) {
+          if (this.table.phase === 'settle') await this._settleWallet();
+          this._broadcast();
+          this._pumpAi();
+        }
+      } catch (e) {
+        console.warn('[colyseus] turn timeout', e?.message || e);
+      }
+    }, delay);
+  }
+
+  _clearTurnTimer() {
+    if (this._turnTimerHandle) clearTimeout(this._turnTimerHandle);
+    this._turnTimerHandle = null;
+    this._turnTimerKey = null;
+  }
+
+  onDispose() {
+    this._clearTurnTimer();
+    this._clearMatchTimer?.();
+    if (this._aiPumpHandle) clearTimeout(this._aiPumpHandle);
   }
 
   _push(client) {
