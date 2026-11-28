@@ -211,10 +211,12 @@ export class DoudizhuRoom extends Room {
     this.table.disconnect(uid);
     this._broadcast();
 
-    const trusteeT = this.clock.setTimeout(() => {
+    // P0-05: wall-clock (patchRate=null → Colyseus clock may not tick)
+    const trusteeH = setTimeout(() => {
       this.table.applyTrustee(uid);
       this._broadcast();
     }, TRUSTEE_MS);
+    const trusteeT = { clear: () => clearTimeout(trusteeH) };
 
     this._leaveTimers.set(uid, { trusteeT });
 
@@ -231,7 +233,7 @@ export class DoudizhuRoom extends Room {
         this.table.forfeit(uid);
         await this._settleWallet();
         this._broadcast();
-        this.clock.setTimeout(() => this.disconnect(), 50);
+        setTimeout(() => this.disconnect(), 50);
       }
     }
   }
@@ -336,7 +338,7 @@ export class DoudizhuRoom extends Room {
     this.table.forfeit(uid);
     await this._settleWallet();
     this._broadcast();
-    this.clock.setTimeout(() => this.disconnect(), 50);
+    setTimeout(() => this.disconnect(), 50);
   }
 
   _clearLeaveTimers(uid) {

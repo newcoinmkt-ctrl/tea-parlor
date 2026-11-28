@@ -790,6 +790,7 @@ export class GdTable {
       myTrustee: me >= 0 ? !!this.seats[me]?.trustee : false,
       myFullTrustee: me >= 0 ? !!this.seats[me]?.fullTrustee : false,
       myTimeoutTrustee: me >= 0 ? !!this.seats[me]?.timeoutTrustee : false,
+      myTeam: me >= 0 ? me % 2 : 0, // P0-08 HUD 我方/对方 levels (settlement.teamLevels is absolute)
       turn: (() => { const t = this.syncTurnClock(); return t ? { seat: rot(t.seat, viewMe), seconds: t.seconds, deadline: t.deadline } : null; })(),
       serverNow: this.now(),
       offlineSeats: rotArr(this.seats.map((x) => Boolean(x && x.kind === 'human' && !x.connected)), viewMe),

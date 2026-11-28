@@ -131,6 +131,8 @@ test('P0-05 reconnect snapshot restores hand/bottom/multiplier/turn/remaining/co
   assert.deepEqual(after.turn?.seat, before.turn?.seat);
   if (after.turn && before.turn) assert.equal(after.turn.deadline, before.turn.deadline, 'remaining time continues (not reset)');
   assert.ok(after.cardCounter && Object.keys(after.cardCounter).length === 15);
+  assert.ok(Array.isArray(after.playedCards), 'played history restored for the counter');
+  assert.deepEqual(after.playedCards.map((c) => c.id), before.playedCards.map((c) => c.id));
   assert.equal(after.offlineSeats[0], false);
   assert.equal(after.rules.trusteeAfterMs, 30000);
 });

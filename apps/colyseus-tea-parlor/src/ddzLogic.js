@@ -15,7 +15,11 @@ import { timeoutAction, autoLastCard } from '../../../packages/doudizhu-engine/s
 export const MATCH_MS_DEFAULT = 3_000;
 export const MATCH_MS_MAX = 3_000;
 export function resolveMatchMs(env = process.env) {
-  const raw = env?.MATCH_MS ?? env?.DDZ_MATCH_MS;
+  let raw = env?.MATCH_MS ?? env?.DDZ_MATCH_MS;
+  // P0-06: central config (TEA_RULES_JSON match.maxWaitMs, clamped ≤3000) when no explicit env override
+  if (raw == null || raw === '') {
+    try { raw = teaRulesFromEnv(env).match.maxWaitMs; } catch (_) { raw = null; }
+  }
   if (raw == null || raw === '') return MATCH_MS_DEFAULT;
   const n = Number(raw);
   if (!Number.isFinite(n) || n <= 0) return MATCH_MS_DEFAULT;
@@ -618,6 +622,8 @@ export class DdzTable {
       serverNow: this.now(),
       offlineSeats: rotArr(this.seats.map((x) => Boolean(x && x.kind === 'human' && !x.connected)), me < 0 ? 0 : me),
       cardCounter: me >= 0 ? this.cardCounterFor(me) : null,
+      // P0-05: 记牌器/出牌历史在断线重连后可完整恢复
+      playedCards: Array.isArray(st.playedCards) ? st.playedCards.slice() : ((this.engine?.playedByPlayer || []).flat()),
       lastAuto: this.lastAuto ? { seat: rot(this.lastAuto.seat, me), kind: this.lastAuto.kind } : null,
       rules: {
         bidSeconds: this.rules.ddz.bidSeconds,
