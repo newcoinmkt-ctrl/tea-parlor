@@ -1,0 +1,84 @@
+/* ==========================================================================
+   茶馆 UI v2 · design tokens (source: /chaguan-ui lobby-v2 + tables :root)
+   Indigo night + gold/jade/cinnabar. Scoped to html[data-cg-ui="v2"] so the
+   legacy skin is one flag away (?cgui=legacy). Fonts are fallback stacks only —
+   no blocking webfont download (TG WebView ships Noto CJK on most Androids).
+   ========================================================================== */
+html[data-cg-ui="v2"] {
+  --cg-bg-page: #091746;
+  --cg-bg-page-deep: #07102E;
+  --cg-bg-tab: #0C1B4A;
+  --cg-bg-chip: rgba(6, 12, 36, 0.62);
+  --cg-bg-icon-btn: rgba(8, 14, 40, 0.45);
+  --cg-glass: rgba(6, 12, 36, 0.58);
+  --cg-panel: rgba(12, 27, 74, 0.72);
+
+  --cg-gold: #E8B84A;
+  --cg-gold-bright: #F5D06A;
+  --cg-gold-deep: #C48A1A;
+  --cg-gold-soft: #FFE9A8;
+  --cg-jade: #2C9A72;
+  --cg-jade-bright: #3DB58A;
+  --cg-cinnabar: #E05440;
+  --cg-ink: #07102E;
+
+  --cg-text-primary: #F7F3EA;
+  --cg-text-secondary: #D5DBEE;
+  --cg-text-muted: #9AA6C7;
+  --cg-text-on-gold: #3A240C;
+  --cg-text-tab: #8E9BBF;
+
+  --cg-shadow-cta: 0 4px 0 #8F6510, 0 10px 22px rgba(0, 0, 0, 0.35);
+  --cg-shadow-icon: 0 8px 16px rgba(0, 0, 0, 0.28);
+
+  --cg-font-sans: "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --cg-font-serif: "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+  --cg-font-num: "Inter", "SF Pro Text", "Roboto", "Noto Sans CJK SC", sans-serif;
+
+  --cg-fs-label: 15px;
+  --cg-fs-tab: 12px;
+  --cg-radius-md: 14px;
+  --cg-radius-lg: 18px;
+  --cg-radius-pill: 999px;
+
+  /* safe area = design minimum, combined with Telegram/OS insets */
+  --cg-safe-top: max(14px, env(safe-area-inset-top, 0px), var(--safe-top, 0px));
+  --cg-safe-bottom: max(22px, env(safe-area-inset-bottom, 0px), var(--safe-bottom, 0px));
+  --cg-tab-height: 56px;
+  --cg-hero-height: 288px;
+  --cg-tap: 44px;
+  --cg-icon: 88px;
+
+  /* button recipes (gold = primary, jade = confirm, cinnabar = danger) */
+  --cg-btn-gold: linear-gradient(#FBDD85, #EDBE4C 55%, #D9A02B);
+  --cg-btn-gold-sh: #8F6510;
+  --cg-btn-jade: linear-gradient(#63D8A9, #34A97B 55%, #27916A);
+  --cg-btn-jade-sh: #14684A;
+  --cg-btn-red: linear-gradient(#FF9078, #E65A43 55%, #CC3E2A);
+  --cg-btn-red-sh: #8A2216;
+  --cg-btn-blue: linear-gradient(#8AA6F2, #5272D6 55%, #3B58B8);
+  --cg-btn-blue-sh: #222F7A;
+  --cg-btn-orange: linear-gradient(#FFB873, #F2862A 55%, #D2640E);
+  --cg-btn-orange-sh: #8F4208;
+
+  /* legacy token bridge (themes/tokens.css names) so older components inherit v2 colour */
+  --tp-gold: var(--cg-gold);
+  color-scheme: dark;
+}
+
+/* Light theme (pending Ed decision) — same structure, daytime palette. */
+html[data-cg-ui="v2"][data-cg-theme="light"] {
+  --cg-bg-page: #EAF0FB;
+  --cg-bg-page-deep: #D9E3F6;
+  --cg-bg-tab: #FFFFFF;
+  --cg-bg-chip: rgba(255, 255, 255, 0.78);
+  --cg-bg-icon-btn: rgba(255, 255, 255, 0.7);
+  --cg-glass: rgba(255, 255, 255, 0.72);
+  --cg-panel: rgba(255, 255, 255, 0.85);
+  --cg-text-primary: #1B2550;
+  --cg-text-secondary: #3B4775;
+  --cg-text-muted: #6B769C;
+  --cg-text-tab: #6B769C;
+  --cg-gold-bright: #C48A1A;
+  color-scheme: light;
+}
