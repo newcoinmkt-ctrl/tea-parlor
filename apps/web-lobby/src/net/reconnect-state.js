@@ -10,21 +10,22 @@
  * @param {{net?:{status:string, since:number, restoredAt?:number}, room?:object, now?:number, rules?:object, names?:string[]}} o
  */
 export function bannerStateFrom({ net = null, room = null, now = Date.now(), rules = {}, names = [], myTurn = false } = {}) {
-  const trusteeAfterMs = Number(rules.trusteeAfterMs) || 30000;
+  // Ed: 18s 仅是「重连中」提示条的展示时长（bannerSeconds）；断线绝不判负，座位保留到本局结束（服务端托管代打）
+  const bannerMs = (Number(rules.bannerSeconds) || 18) * 1000;
   const restoredBannerMs = Number(rules.restoredBannerMs) || 2000;
   const out = { top: null, trusteeRow: false, offlineSeats: [], toast: null, actionsOff: false };
   const myTrustee = Boolean(room && (room.myFullTrustee || room.myTimeoutTrustee || room.myTrustee));
   if (net?.status === 'reconnecting') {
-    const left = Math.max(0, Math.ceil((trusteeAfterMs - (now - (net.since ?? now))) / 1000));
+    const left = Math.max(0, Math.ceil((bannerMs - (now - (net.since ?? now))) / 1000));
     if (left > 0) {
-      out.top = { kind: 'warn', spin: true, title: '重连中…', text: '网络不稳，倒计时结束将由系统托管', countdown: left };
+      out.top = { kind: 'warn', spin: true, title: '重连中…', text: '网络不稳 · 牌局继续，系统会暂时代你出牌', countdown: left };
       out.actionsOff = true;
     } else {
-      out.top = { kind: 'info', robot: true, title: '已托管', text: '掉线时间过长，系统正在代你出牌' };
+      out.top = { kind: 'info', robot: true, title: '仍在重连', text: '座位已保留至本局结束 · 系统正在代你出牌' };
       out.trusteeRow = true;
     }
   } else if (net?.status === 'lost') {
-    out.top = { kind: 'warn', title: '连接已断开', text: '系统托管中 · 点「返回」后可重进牌桌' };
+    out.top = { kind: 'warn', title: '连接已断开', text: '座位已保留 · 系统托管中 · 点「返回」后可重进牌桌' };
     out.trusteeRow = true;
   } else if (net?.status === 'restored' && now - (net.restoredAt || 0) < restoredBannerMs) {
     out.top = { kind: 'ok', check: true, title: '已重连', text: myTurn ? '牌局已同步 · 轮到你出牌' : '牌局已同步' };
@@ -39,12 +40,15 @@ export function bannerStateFrom({ net = null, room = null, now = Date.now(), rul
   return out;
 }
 
-/** Reconnect backoff schedule (ms) — bounded by forfeitAfterMs so we never retry past seat expiry. */
-export function reconnectDelays(forfeitAfterMs = 60000) {
+/**
+ * Reconnect backoff schedule (ms) — bounded by the seat-hold window (reconnect.holdSeatSeconds, default 1h):
+ * disconnect never forfeits, so we keep trying (≤5s apart) until the server's reservation would expire.
+ */
+export function reconnectDelays(windowMs = 3600000) {
   const out = [];
   let total = 0;
   let d = 500;
-  while (total + d <= forfeitAfterMs && out.length < 20) {
+  while (total + d <= windowMs && out.length < 800) {
     out.push(d);
     total += d;
     d = Math.min(d * 2, 5000);

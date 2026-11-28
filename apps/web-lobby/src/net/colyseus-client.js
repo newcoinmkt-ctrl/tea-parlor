@@ -48,7 +48,12 @@ export function getNetStatus() {
  * Server keeps the seat (allowReconnection) and the turn clock keeps running; on success we re-bind
  * the message handlers and ask for a full snapshot, which restores hand/底牌/倍数/行动者/剩余时间/记牌器.
  */
-function attachAutoReconnect(r, { kind, bind, save, forfeitAfterMs = 60000 }) {
+function holdWindowMs() {
+  const rc = (typeof window !== 'undefined' && window.__teaRules?.reconnect) || {};
+  return Number(rc.forfeitAfterMs) > 0 ? Number(rc.forfeitAfterMs) : (Number(rc.holdSeatSeconds) || 3600) * 1000;
+}
+
+function attachAutoReconnect(r, { kind, bind, save, forfeitAfterMs = holdWindowMs() }) {
   if (!r || typeof r.onLeave !== 'function') return;
   r.onLeave(async (code) => {
     if (room !== r) return;

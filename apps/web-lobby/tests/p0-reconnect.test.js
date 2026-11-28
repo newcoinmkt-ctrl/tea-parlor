@@ -2,15 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bannerStateFrom, reconnectDelays, isConsentedClose } from '../src/net/reconnect-state.js';
 
-test('P0-05 banner: reconnecting shows warn bar with trustee countdown', () => {
-  const b = bannerStateFrom({ net: { status: 'reconnecting', since: 0 }, now: 4000, rules: { trusteeAfterMs: 30000 } });
+test('P0-05 banner: reconnecting shows warn bar; 18s is only the banner display duration', () => {
+  const b = bannerStateFrom({ net: { status: 'reconnecting', since: 0 }, now: 4000, rules: { bannerSeconds: 18 } });
   assert.equal(b.top.kind, 'warn');
-  assert.equal(b.top.countdown, 26);
+  assert.equal(b.top.countdown, 14);
   assert.equal(b.top.title, '重连中…');
   assert.equal(b.actionsOff, true, 'actions locked while reconnecting');
   assert.equal(b.trusteeRow, false);
-  const late = bannerStateFrom({ net: { status: 'reconnecting', since: 0 }, now: 31000, rules: { trusteeAfterMs: 30000 } });
-  assert.equal(late.top.kind, 'info', 'after trusteeAfterMs → 已托管 bar');
+  const late = bannerStateFrom({ net: { status: 'reconnecting', since: 0 }, now: 19000, rules: { bannerSeconds: 18 } });
+  assert.equal(late.top.kind, 'info', 'after bannerSeconds the countdown ends; seat is still held (no forfeit)');
+  assert.match(late.top.text, /座位已保留/);
   assert.equal(late.trusteeRow, true);
 });
 
