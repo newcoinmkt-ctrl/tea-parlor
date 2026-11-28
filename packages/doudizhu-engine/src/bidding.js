@@ -8,6 +8,8 @@ export const BidAction = {
 export function createBiddingState(options = {}) {
   const playerCount = options.playerCount ?? 3;
   const starter = options.starter ?? 0;
+  /** P0-01 · 全不叫处理：'starter_landlord'（首叫者 1 分地主，默认）| 'redeal'（重发） */
+  const allPassPolicy = options.allPassPolicy === 'redeal' ? 'redeal' : 'starter_landlord';
   if (!Number.isInteger(playerCount) || playerCount !== 3) {
     throw new Error('classic_doudizhu_requires_3_players');
   }
@@ -26,6 +28,7 @@ export function createBiddingState(options = {}) {
     finished: false,
     baseScore: 0,
     reason: null,
+    allPassPolicy,
   };
 }
 
@@ -67,7 +70,11 @@ export function applyBid(state, player, score) {
 
   if (next.actionCount >= next.playerCount) {
     next.finished = true;
-    if (next.currentBid === 0) {
+    if (next.currentBid === 0 && next.allPassPolicy === 'redeal') {
+      next.landlordIndex = -1;
+      next.baseScore = 0;
+      next.reason = 'all_pass_redeal';
+    } else if (next.currentBid === 0) {
       next.landlordIndex = next.starter;
       next.baseScore = 1;
       next.reason = 'all_pass_starter_landlord';
@@ -94,7 +101,13 @@ function cloneBiddingState(state) {
     finished: state.finished,
     baseScore: state.baseScore,
     reason: state.reason,
+    allPassPolicy: state.allPassPolicy || 'starter_landlord',
   };
+}
+
+/** Counter-clockwise seat order used by bidding/play: next = (seat + 1) % 3. */
+export function nextSeat(seat, playerCount = 3) {
+  return (seat + 1) % playerCount;
 }
 
 function isPlayerIndex(value, playerCount) {
