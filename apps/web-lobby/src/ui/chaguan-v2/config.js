@@ -27,21 +27,24 @@ export const CG_CHOICES = Object.freeze({
 const QUERY_KEYS = { ui: 'cgui', avatar: 'cgAvatar', theme: 'cgTheme', poker: 'cgPoker' };
 const STORE_KEYS = { ui: 'tp_cg_ui', avatar: 'tp_cg_avatar', theme: 'tp_cg_theme', poker: 'tp_cg_poker' };
 
-/** Lobby grid (design order). `side` = existing data-side-game, `action` = data-lobby-action. */
+/** Main lobby grid (live games + 更多). `side` = data-side-game, `cg` = data-cg-open. */
 export const CG_LOBBY_GAMES = Object.freeze([
+  { key: 'texas', label: '德州扑克', icon: 'icon-poker', side: 'texas' },
   { key: 'doudizhu', label: '斗地主', icon: 'icon-doudizhu', side: 'doudizhu' },
   { key: 'mahjong', label: '麻将', icon: 'icon-majiang', side: 'mahjong' },
   { key: 'xiangqi', label: '象棋', icon: 'icon-xiangqi', cg: 'xiangqi' },
-  { key: 'poker', label: '扑克', icon: 'icon-poker', poker: true },
-  { key: 'paodekuai', label: '跑得快', icon: 'icon-paodekuai', soon: true },
   { key: 'guandan', label: '掼蛋', icon: 'icon-shengji', side: 'guandan' },
-  { key: 'wuziqi', label: '五子棋', icon: 'icon-wuziqi', soon: true },
-  { key: 'bisai', label: '比赛', icon: 'icon-bisai', soon: true },
-  // Row 3 — existing live games kept reachable (legacy icons)
   { key: 'niuniu', label: '牛牛', img: './public/assets/home/icon-niuniu.png', side: 'niuniu' },
   { key: 'zhajinhua', label: '炸金花', img: './public/assets/home/icon-zjh.png', side: 'zhajinhua' },
   { key: 'blackjack', label: '二十一点', img: './public/assets/home/icon-blackjack.png', side: 'blackjack' },
-  { key: 'more', label: '更多', img: './public/assets/home/icon-real.png', action: 'open-games' },
+  { key: 'more', label: '更多', img: './public/assets/home/icon-real.png', cg: 'more' },
+]);
+
+/** Coming-soon games, shown only inside the 「更多」 sheet. */
+export const CG_MORE_GAMES = Object.freeze([
+  { key: 'paodekuai', label: '跑得快', icon: 'icon-paodekuai', soon: true },
+  { key: 'wuziqi', label: '五子棋', icon: 'icon-wuziqi', soon: true },
+  { key: 'bisai', label: '比赛', icon: 'icon-bisai', soon: true },
 ]);
 
 export const CG_POKER_SIDE = Object.freeze({ texas: 'texas', zhajinhua: 'zhajinhua', niuniu: 'niuniu' });

@@ -8,7 +8,7 @@
  * legacy button, so start → play → settle → lobby flows stay owned by app.js.
  * Off-switch: ?cgui=legacy (see config.js).
  */
-import { resolveCgConfig, saveCgFlag, CG_LOBBY_GAMES, CG_POKER_SIDE, CG_CHOICES } from './config.js';
+import { resolveCgConfig, saveCgFlag, CG_LOBBY_GAMES, CG_MORE_GAMES, CG_POKER_SIDE, CG_CHOICES } from './config.js';
 import { mountXiangqiShell } from './xiangqi-shell.js';
 import { decorateTables } from './tables.js';
 import { mountP0 } from './p0.js?v=cgp0a';
@@ -37,6 +37,8 @@ const ICON = {
   tabShop: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 8.2h14l-1.2 10.2H6.2L5 8.2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 8.2V6.6A3.5 3.5 0 0 1 12 3.2 3.5 3.5 0 0 1 15.5 6.6v1.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   tabFind: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.2" stroke="currentColor" stroke-width="1.7"/><path d="M15.6 15.6 20 20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   tabMe: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8.2" r="3.1" stroke="currentColor" stroke-width="1.7"/><path d="M5.2 19c.6-3.3 3-5 6.8-5s6.2 1.7 6.8 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  tabActivity: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="6.4" width="16" height="13.4" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 4.4v4M16 4.4v4M4 10.6h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="15.2" r="1.15" fill="currentColor"/><circle cx="12" cy="15.2" r="1.15" fill="currentColor"/><circle cx="15" cy="15.2" r="1.15" fill="currentColor"/></svg>',
+  invite: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8.2" r="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M4.4 17.2c.55-2.7 2.5-4.1 4.6-4.1s4.05 1.4 4.6 4.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="16.2" cy="8.6" r="2.1" stroke="currentColor" stroke-width="1.7"/><path d="M15.1 12.6c1.85.35 3.15 1.55 3.65 3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
 };
 
 /* ---------------- real data readers (legacy DOM is the source of truth) ---------------- */
@@ -120,7 +122,7 @@ function buildHome() {
             </span>
           </button>
           <div class="cg-hud-actions">
-            <button class="cg-icon-btn" type="button" data-lobby-action="social" aria-label="消息 / 约局">${ICON.msg}<span class="cg-badge" id="cgMsgBadge" hidden></span></button>
+            <button class="cg-icon-btn" type="button" data-lobby-action="social" aria-label="消息">${ICON.msg}<span class="cg-badge" id="cgMsgBadge" hidden></span></button>
             <button class="cg-icon-btn" type="button" data-cg-open="settings" aria-label="设置">${ICON.gear}</button>
           </div>
         </div>
@@ -139,9 +141,14 @@ function buildHome() {
       </div>
     </header>
     <div class="cg-main">
-      <button class="cg-quick-start" type="button" data-lobby-action="quick-doudizhu" data-room="novice" data-ddz-mode="classic">
-        <span class="cg-quick-start-icon">${ICON.play}</span><span class="cg-quick-start-title">快速开始</span>
-      </button>
+      <div class="cg-cta-row">
+        <button class="cg-quick-start" type="button" data-lobby-action="quick-doudizhu" data-room="novice" data-ddz-mode="classic">
+          <span class="cg-quick-start-icon">${ICON.play}</span><span class="cg-quick-start-title">快速开始</span>
+        </button>
+        <button class="cg-yueju" type="button" data-lobby-action="social" aria-label="约局">
+          <span class="cg-yueju-icon">${ICON.invite}</span><span class="cg-yueju-title">约局</span>
+        </button>
+      </div>
       <nav class="cg-games" aria-label="游戏列表">${CG_LOBBY_GAMES.map(gameButton).join('')}</nav>
     </div>`;
   return el;
@@ -153,7 +160,7 @@ function buildTabbar() {
   nav.setAttribute('aria-label', '底部导航');
   const tabs = [
     { label: '游戏', icon: ICON.tabGame, attr: 'data-lobby-action="home"', view: 'home' },
-    { label: '周边', icon: ICON.tabShop, attr: 'data-cg-open="zhoubian"', view: 'zhoubian' },
+    { label: '活动中心', icon: ICON.tabActivity, attr: 'data-cg-open="huodong"', view: 'huodong' },
     { label: '发现', icon: ICON.tabFind, attr: 'data-lobby-action="activity"', view: 'activity' },
     { label: '我', icon: ICON.tabMe, attr: 'data-lobby-action="profile"', view: 'profile', dot: true },
   ];
@@ -176,16 +183,16 @@ function syncTabs() {
   if (!shell) return;
   const cls = shell.className;
   let view = 'home';
-  if (/lobby-view-activity|lobby-view-social|lobby-view-records/.test(cls)) view = 'activity';
+  if (/lobby-view-activity|lobby-view-records/.test(cls)) view = 'activity';
   else if (/lobby-view-profile|lobby-view-wardrobe/.test(cls)) view = 'profile';
-  if (document.getElementById('cgPanel-zhoubian')?.classList.contains('is-open')) view = 'zhoubian';
+  if (document.getElementById('cgPanel-huodong')?.classList.contains('is-open')) view = 'huodong';
   document.querySelectorAll('.cg-tab').forEach((b) => b.classList.toggle('is-active', b.getAttribute('data-cg-tab') === view));
   const rooms = /lobby-view-rooms/.test(cls);
   root.classList.toggle('cg-in-rooms', rooms);
   root.classList.toggle('cg-in-home', /lobby-view-home/.test(cls));
 }
 
-/* ---------------- sheets: settings (switches) + 周边 placeholder ---------------- */
+/* ---------------- sheets: settings, 更多 (coming soon), 活动中心 ---------------- */
 function openPanel(kind) {
   closePanels();
   let panel = document.getElementById(`cgPanel-${kind}`);
@@ -206,8 +213,28 @@ function openPanel(kind) {
       ${row('ui', '界面版本', [['v2', '新版'], ['legacy', '旧版']])}
       <p class="cg-sheet-note">待定项开关 · 本机保存 · 也可用 ?cgAvatar= / ?cgTheme= / ?cgPoker= / ?cgui=</p>
       <div class="cg-sheet-actions"><button type="button" class="cg-btn cg-btn-glass" data-lobby-action="rules">玩法说明</button><button type="button" class="cg-btn cg-btn-gold" data-cg-close>完成</button></div></div>`;
-  } else if (kind === 'zhoubian') {
-    panel.innerHTML = `<div class="cg-sheet-card cg-sheet-soon"><img src="${ASSET}char-teagirl.webp" alt=""><h2>周边</h2><p>茶馆周边商城筹备中 · 敬请期待</p><p class="cg-sheet-note">不涉及充值/提现</p><div class="cg-sheet-actions"><button type="button" class="cg-btn cg-btn-gold" data-cg-close>知道了</button></div></div>`;
+  } else if (kind === 'more') {
+    panel.innerHTML = `<div class="cg-sheet-card">
+      <h2>更多玩法</h2>
+      <nav class="cg-more-games" aria-label="待上线游戏">${CG_MORE_GAMES.map(gameButton).join('')}</nav>
+      <p class="cg-sheet-note">即将上线 · 敬请期待</p>
+      <div class="cg-sheet-actions"><button type="button" class="cg-btn cg-btn-gold" data-cg-close>关闭</button></div>
+    </div>`;
+  } else if (kind === 'huodong') {
+    const card = (soon, action, ico, title, sub, go) => soon
+      ? `<button type="button" class="cg-act-card is-soon" data-cg-soon="${title}"><span class="cg-act-ico" aria-hidden="true">${ico}</span><span class="cg-act-copy"><strong>${title}</strong><small>${sub}</small></span><span class="cg-act-tag">即将上线</span></button>`
+      : `<button type="button" class="cg-act-card" data-lobby-action="${action}"><span class="cg-act-ico" aria-hidden="true">${ico}</span><span class="cg-act-copy"><strong>${title}</strong><small>${sub}</small></span><span class="cg-act-go">${go}</span></button>`;
+    panel.innerHTML = `<div class="cg-sheet-card">
+      <h2>活动中心</h2>
+      <div class="cg-act-list">
+        ${card(false, 'activity', '🎁', '每日补给', '影子金币 · 每日可领', '领取')}
+        ${card(true, '', '📅', '每日签到', '连续签到领金币', '')}
+        ${card(true, '', '🎀', '新手礼包', '新客专属奖励', '')}
+        ${card(true, '', '🏆', '限时赛', '限时开赛 · 榜上有名', '')}
+      </div>
+      <p class="cg-sheet-note">除每日补给外均为预告 · 不涉及充值/提现</p>
+      <div class="cg-sheet-actions"><button type="button" class="cg-btn cg-btn-gold" data-cg-close>关闭</button></div>
+    </div>`;
   }
   panel.classList.add('is-open');
   syncTabs();

@@ -49,16 +49,16 @@ test('H3 ad slots kept: DDZ/multi table slots + settlement ad + GD v2 mirror slo
 
 test('H4 no Stars/TON/USDT/chain/withdraw entries in the v2 skin or P0 modules', () => {
   for (const f of [...v2.map((x) => `ui/chaguan-v2/${x}`), ...P0_MODULES]) {
-    // the 周边 sheet's disclaimer「不涉及充值/提现」is allowed; any other mention is an entry point
+    // the activity-center sheet's disclaimer「不涉及充值/提现」is allowed; any other mention is an entry point
     const src = read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/不涉及充值\/提现/g, '');
     assert.doesNotMatch(src, /\bStars\b|\bTON\b|USDT|withdraw|提现|链游/, f);
   }
 });
 
-test('H5 bottom tab bar has exactly 4 tabs: 游戏 / 周边 / 发现 / 我', () => {
+test('H5 bottom tab bar has exactly 4 tabs: 游戏 / 活动中心 / 发现 / 我', () => {
   const src = read('ui/chaguan-v2/index.js');
   const tabs = [...src.matchAll(/\{\s*label:\s*'([^']+)',\s*icon:\s*ICON\.tab/g)].map((m) => m[1]);
-  assert.deepEqual(tabs, ['游戏', '周边', '发现', '我']);
+  assert.deepEqual(tabs, ['游戏', '活动中心', '发现', '我']);
 });
 
 test('H6 hand fan: touch-action none when it fits, pan-x only when it must scroll', () => {
