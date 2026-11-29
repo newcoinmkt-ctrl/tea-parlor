@@ -66,6 +66,7 @@ export function createMahjongUI(options = {}) {
     root,
     back: root.querySelector('#mgBackBtn'),
     title: root.querySelector('#mgTitle'),
+    watermark: root.querySelector('.mj-watermark'),
     status: root.querySelector('#mgStatus'),
     sub: root.querySelector('#mgSub'),
     center: root.querySelector('#mgCenter'),
@@ -109,7 +110,10 @@ export function createMahjongUI(options = {}) {
     if (root.dataset.game !== 'mahjong') return;
     e.preventDefault();
     e.stopPropagation();
-    if (el.status) el.status.textContent = '推倒胡 · 点选手牌，再点「打出」确认';
+    const mode = table?.snapshot().mode;
+    if (el.status) el.status.textContent = mode === 'xuezhan' || mode === 'xueliu'
+      ? `${modeName(mode)} · 换三张后定缺，优先打出缺门牌`
+      : '推倒胡 · 点选手牌，再点「打出」确认';
   });
   el.again?.addEventListener('click', (e) => {
     if (root.dataset.game !== 'mahjong') return;
@@ -141,6 +145,10 @@ export function createMahjongUI(options = {}) {
     root.hidden = false;
     root.removeAttribute('hidden');
     root.dataset.game = 'mahjong';
+    const mode = table.snapshot().mode;
+    if (el.watermark) el.watermark.textContent = mode === 'xuezhan' || mode === 'xueliu'
+      ? modeName(mode)
+      : '推倒胡';
     el.feedback.hidden = false;
     root.classList.remove('zjh-active', 'gd-active', 'is-hu-settle', 'gd-4p', 'gd-yard', 'gd-settling', 'riichi-active');
     root.classList.toggle('mj-2p', playerCount === 2);
