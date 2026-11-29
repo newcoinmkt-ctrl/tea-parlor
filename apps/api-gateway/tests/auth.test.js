@@ -348,6 +348,7 @@ test('wallet endpoints expose server ledger balances and idempotent grants, lock
   const handler = createApiGateway({
     sessionSecret: SESSION_SECRET,
     walletService,
+    internalServiceToken: 'test-game-service',
   });
   const token = createSessionToken({
     user: { id: 42, first_name: 'Alice' },
@@ -390,7 +391,7 @@ test('wallet endpoints expose server ledger balances and idempotent grants, lock
   walletService.issuePoints({ userId: 'bot-a', amount: 100, idempotencyKey: 'issue:bot-a' });
   walletService.issuePoints({ userId: 'bot-b', amount: 100, idempotencyKey: 'issue:bot-b' });
 
-  const settlement = await request(handler, 'POST', '/wallet/settlement', {
+  const settlementBody = {
     participants: ['42', 'bot-a', 'bot-b'],
     settlementIntent: {
       type: 'settlement_intent',
@@ -402,10 +403,16 @@ test('wallet endpoints expose server ledger balances and idempotent grants, lock
       winnerSide: 'landlord',
       scores: [4, -2, -2],
     },
-  }, headers);
-  assert.equal(settlement.status, 200);
-  assert.equal(settlement.body.summary.balances.shadowPoints.available, 4004);
-  assert.equal(settlement.body.summary.balances.shadowPoints.locked, 0);
+  };
+  const rejected = await request(handler, 'POST', '/wallet/settlement', null, headers);
+  assert.equal(rejected.status, 403);
+  const internalHeaders = { 'x-service-token': 'test-game-service' };
+  for (let i = 0; i < 2; i += 1) {
+    const settlement = await request(handler, 'POST', '/wallet/settlement', settlementBody, internalHeaders);
+    assert.equal(settlement.status, 200);
+  }
+  assert.equal(walletService.getAccount('42').available, 4004);
+  assert.equal(walletService.getAccount('42').locked, 0);
   assert.equal(walletService.queryLedger({ userId: '42', type: LedgerEntryType.SETTLEMENT }).length, 1);
 });
 

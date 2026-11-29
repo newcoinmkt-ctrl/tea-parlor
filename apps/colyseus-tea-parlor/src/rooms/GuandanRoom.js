@@ -41,7 +41,10 @@ export class GuandanRoom extends Room {
     this.setMetadata({ game: 'guandan', roomKey });
     this.autoDispose = true;
     this.patchRate = null;
-    this.sessionSecret = options.sessionSecret ?? process.env.API_GATEWAY_SESSION_SECRET ?? null;
+    this.sessionSecret = process.env.API_GATEWAY_SESSION_SECRET || null;
+    if (process.env.NODE_ENV === 'production' && !this.sessionSecret) {
+      throw new Error('SESSION_SECRET_REQUIRED');
+    }
     if (!this.sessionSecret) {
       console.warn('[colyseus/gd] API_GATEWAY_SESSION_SECRET 未配置：入房鉴权关闭（信任模式）');
     }

@@ -615,6 +615,7 @@ export class DdzTable {
       spring: st.spring,
       scores: scores ? rotArr(scores, me < 0 ? 0 : me) : null,
       humanScore: scores && me >= 0 ? scores[me] : (scores ? scores[0] : null),
+      walletSettlementStatus: this.walletHook?.status || null,
       settlement: st.settlement || (this.forfeitScores ? { scores: this.forfeitScores, reason: 'forfeit' } : null),
       status,
       isHumanTurn: isMyTurn && this.isWaitingHuman(me),
@@ -807,52 +808,44 @@ export class DdzTable {
     return scores;
   }
 
-  async maybePostWallet() {
+  async maybePostWallet(wallet) {
+    if (this.walletHook?.ok) return this.walletHook;
     const scores = this._scoresForPublic();
-    if (!scores) {
-      this.walletHook = { ok: false, reason: 'no_scores' };
-      return this.walletHook;
+    if (!scores) return { ok: false, reason: 'no_scores' };
+    if (this.currency !== 'ingot' || !this.seats.every((seat) => seat?.kind === 'human')) {
+      return this.walletHook = { ok: true, status: 'practice' };
     }
-    const participants = this.seats.map((s, i) => (s && s.uid) || `seat:${i}`);
-    this.walletHook = await postShadowSettlement({
-      scores,
-      participants,
+    const settlementIntent = {
+      type: 'settlement_intent',
+      gameId: 'doudizhu',
       roomId: this.id,
-      stake: this.stake,
-    });
+      roundId: this.id,
+      idempotencyKey: `ddz:${this.id}:settle`,
+      scores,
+      reason: this.forfeitScores ? 'forfeit' : (this.engine?.settlement?.draw ? 'draw' : 'completed'),
+    };
+    const participants = this.seats.map((seat) => seat.uid);
+    try {
+      const result = wallet
+        ? wallet.applySettlementIntent(settlementIntent, { participants })
+        : await postShadowSettlement({ settlementIntent, participants });
+      this.walletHook = result.ok ? { ok: true, status: 'committed' } : { ok: false, status: 'pending' };
+    } catch {
+      this.walletHook = { ok: false, status: 'pending' };
+    }
     return this.walletHook;
   }
 }
 
-/**
- * Best-effort HTTP hook to wallet/ops applySettlementIntent.
- * Missing WALLET_URL / OPS_URL → scores still live in the room snapshot.
- */
-export async function postShadowSettlement({ scores, participants, roomId, stake }) {
-  const base = String(process.env.WALLET_URL || process.env.OPS_URL || '').replace(/\/+$/, '');
-  if (!base) {
-    return { ok: false, reason: 'wallet_url_missing' };
-  }
-  const intent = {
-    scores,
-    idempotencyKey: `ddz:${roomId}:settle`,
-    roomId,
-    stake,
-  };
-  try {
-    const res = await fetch(`${base}/wallet/settlement`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ settlementIntent: intent, participants }),
-    });
-    const text = await res.text();
-    let body = {};
-    try { body = text ? JSON.parse(text) : {}; } catch { body = { raw: text.slice(0, 200) }; }
-    if (!res.ok || body.ok === false) {
-      return { ok: false, reason: body.reason || `http_${res.status}` };
-    }
-    return { ok: true, body };
-  } catch (e) {
-    return { ok: false, reason: 'wallet_http_failed', detail: e.message || String(e) };
-  }
+export async function postShadowSettlement({ settlementIntent, participants }) {
+  const base = String(process.env.WALLET_URL || '').replace(/\/+$/, '');
+  const serviceToken = process.env.WALLET_SERVICE_TOKEN;
+  if (!base || !serviceToken) return { ok: false, reason: 'wallet_not_configured' };
+  const res = await fetch(`${base}/wallet/settlement`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-service-token': serviceToken },
+    body: JSON.stringify({ settlementIntent, participants }),
+    signal: AbortSignal.timeout(3000),
+  });
+  return res.ok ? res.json() : { ok: false, reason: `wallet_http_${res.status}` };
 }

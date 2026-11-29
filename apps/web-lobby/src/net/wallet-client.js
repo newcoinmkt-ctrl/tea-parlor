@@ -70,14 +70,6 @@ export async function lockWalletBuyIn(token, payload = {}, options = {}) {
   }, options);
 }
 
-export async function settleWalletIntent(token, settlementIntent, participants, options = {}) {
-  return walletRequest('/wallet/settlement', token, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ settlementIntent, participants }),
-  }, options);
-}
-
 async function walletRequest(path, token, init = {}, options = {}) {
   const base = resolveApiGatewayBase(options.baseUrl);
   const headers = {

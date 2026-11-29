@@ -50,7 +50,10 @@ export class DoudizhuRoom extends Room {
     });
     this.autoDispose = true;
     this.patchRate = null;
-    this.sessionSecret = options.sessionSecret ?? process.env.API_GATEWAY_SESSION_SECRET ?? null;
+    this.sessionSecret = process.env.API_GATEWAY_SESSION_SECRET || null;
+    if (process.env.NODE_ENV === 'production' && !this.sessionSecret) {
+      throw new Error('SESSION_SECRET_REQUIRED');
+    }
     if (!this.sessionSecret) {
       console.warn('[colyseus] API_GATEWAY_SESSION_SECRET 未配置：入房鉴权关闭（信任模式），仅限本地开发/测试使用');
     }
@@ -151,7 +154,11 @@ export class DoudizhuRoom extends Room {
         client.send('error', { msg: 'match_window_stale', detail: 'matching room nearly expired' });
         throw new Error('match_window_stale');
       }
-      const seat = this.table.occupy(uid, name, options.carry);
+      const carry = this.authoritativeWallet
+        ? this.authoritativeWallet.getAccount(uid).available
+        : options.carry;
+      if (this.authoritativeWallet && carry <= 0) throw new Error('insufficient_wallet_balance');
+      const seat = this.table.occupy(uid, name, carry);
       if (seat < 0) {
         throw new Error('room_full');
       }
@@ -360,11 +367,18 @@ export class DoudizhuRoom extends Room {
   }
 
   async _settleWallet() {
-    try {
-      await this.table.maybePostWallet();
-    } catch (e) {
-      console.warn('[colyseus] wallet hook', e?.message || e);
+    if (!this._walletPost) {
+      this._walletPost = (async () => {
+        for (const delay of [0, 250, 500]) {
+          if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+          const result = await this.table.maybePostWallet(this.authoritativeWallet);
+          if (result.ok || result.reason === 'no_scores') return result;
+        }
+        console.warn('[colyseus] settlement pending', this.table.id);
+        return this.table.walletHook;
+      })().finally(() => { this._walletPost = null; });
     }
+    return this._walletPost;
   }
 
   async _act(client, fn) {

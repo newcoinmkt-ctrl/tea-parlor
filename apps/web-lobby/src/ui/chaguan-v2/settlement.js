@@ -67,6 +67,12 @@ export function ddzSettleConfig(snap, { asset = '', avatarHTML = null, myCoins =
   else if (v2?.antiSpring || (snap.spring && !landlordWin)) sub = '反春成功 · 地主只出了一手';
   else if (bombs) sub = `${meWon ? '反击成功 · ' : ''}本局打出 ${bombs} 个炸弹`;
   else sub = `叫 ${snap.bid || v2?.bid || 1} 分${snap.roomName ? ` · ${snap.roomName}` : ''}`;
+  const status = {
+    committed: '积分已入账',
+    pending: '结算待确认',
+    practice: '练习局 · 无账本变动',
+  }[snap.walletSettlementStatus];
+  if (status) sub = `${sub} · ${status}`;
   const avt = (i) => `${asset}avatar-${[1, 3, 2][i] || 1}.webp`;
   const order = [me, ...[0, 1, 2].filter((i) => i !== me && !isLd(i)), ...[0, 1, 2].filter((i) => i !== me && isLd(i))];
   const fd = v2?.farmerDoubles || [1, 1, 1];
@@ -93,8 +99,8 @@ export function ddzSettleConfig(snap, { asset = '', avatarHTML = null, myCoins =
       }
     }
     let after = '';
-    if (i === me && myCoins != null) after = `筹码 ${num(myCoins)}`;
-    else if (v2?.carry?.[i] != null) after = `筹码 ${num(Math.max(0, Number(v2.carry[i]) + Number(deltas[i] || 0)))}`;
+    if (!snap.walletSettlementStatus && i === me && myCoins != null) after = `筹码 ${num(myCoins)}`;
+    else if (!snap.walletSettlementStatus && v2?.carry?.[i] != null) after = `筹码 ${num(Math.max(0, Number(v2.carry[i]) + Number(deltas[i] || 0)))}`;
     return { seat: i, me: i === me, name: names[i] || `玩家${i + 1}`, avt: avt(i), avtHTML: i === me && avatarHTML ? avatarHTML(names[i]) : '', tags, ex, delta: Number(deltas[i]) || 0, after };
   });
   const base = v2?.roomBase ?? snap.stake ?? 0;

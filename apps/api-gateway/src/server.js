@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -94,6 +95,17 @@ export function createApiGateway(options = {}) {
         const auth = authenticateRequest(req, options);
         if (!auth.ok) return sendJson(res, auth.status, { ok: false, reason: auth.reason });
         return handleAvatarRoute(req, res, pathname, auth.user, avatarRepository);
+      }
+
+      if (req.method === 'POST' && pathname === '/wallet/settlement') {
+        if (!authenticateInternalRequest(req, options).ok) {
+          return sendJson(res, 403, { ok: false, reason: 'game_service_credentials_required' });
+        }
+        const body = await readJson(req);
+        const result = walletService.applySettlementIntent(body.settlementIntent, {
+          participants: body.participants,
+        });
+        return sendJson(res, result.ok ? 200 : 400, result);
       }
 
       if (pathname.startsWith('/wallet/')) {
@@ -282,26 +294,7 @@ async function handleWalletRoute(req, res, pathname, user, walletService) {
         compliance: complianceCopy(),
       });
     }
-    const amount = positiveAmount(body.amount ?? defaultGrantAmount(grantType));
-    const idempotencyKey = body.idempotencyKey || defaultGrantKey(grantType, userId, body.referenceId);
-    const unit = parseCurrency(body.currency);
-    const result = walletService.issuePoints({
-      userId,
-      amount,
-      idempotencyKey,
-      unit,
-      reason: `wallet_${grantType}_grant`,
-      metadata: {
-        grantType,
-        referenceId: sanitizeKey(body.referenceId || todayKey()),
-        policy: 'non_withdrawable_shadow_points',
-      },
-    });
-    return sendJson(res, result.ok ? 200 : 400, {
-      ...result,
-      summary: walletSummary(walletService, userId),
-      compliance: complianceCopy(),
-    });
+    return sendJson(res, 403, { ok: false, reason: 'server_grant_required' });
   }
 
   if (req.method === 'POST' && pathname === '/wallet/lock') {
@@ -321,18 +314,6 @@ async function handleWalletRoute(req, res, pathname, user, walletService) {
         source: 'api-gateway',
         policy: 'server_authoritative_buy_in_lock',
       },
-    });
-    return sendJson(res, result.ok ? 200 : 400, {
-      ...result,
-      summary: walletSummary(walletService, userId),
-      compliance: complianceCopy(),
-    });
-  }
-
-  if (req.method === 'POST' && pathname === '/wallet/settlement') {
-    const body = await readJson(req);
-    const result = walletService.applySettlementIntent(body.settlementIntent, {
-      participants: body.participants,
     });
     return sendJson(res, result.ok ? 200 : 400, {
       ...result,
@@ -410,17 +391,6 @@ function inviteComplianceCopy() {
   return '金币仅为游戏币，可单向发放或购买占位；不可提现、不可兑回、不可用户间转账、无多级分销';
 }
 
-function defaultGrantAmount(grantType) {
-  if (grantType === 'daily') return 4000;
-  if (grantType === 'invite') return 1000;
-  if (grantType === 'task') return 500;
-  return 0;
-}
-
-function defaultGrantKey(grantType, userId, referenceId) {
-  return `wallet:grant:${grantType}:${userId}:${sanitizeKey(referenceId || todayKey())}`;
-}
-
 function parseCurrency(value) {
   const text = String(value || '').toUpperCase();
   if (text === 'SEASON_POINTS' || text === 'SEASON' || text === 'USDT_SHADOW') return Currency.USDT_SHADOW;
@@ -452,9 +422,12 @@ function sanitizeBotUsername(value) {
 }
 
 function authenticateInternalRequest(req, options = {}) {
-  if (!options.internalServiceToken) return { ok: false };
-  const token = req.headers?.['x-service-token'] || req.headers?.['X-Service-Token'];
-  return token === options.internalServiceToken ? { ok: true } : { ok: false };
+  const secret = options.internalServiceToken ?? (options.env || process.env).WALLET_SERVICE_TOKEN;
+  const token = req.headers?.['x-service-token'];
+  if (typeof secret !== 'string' || !secret || typeof token !== 'string') return { ok: false };
+  const actual = Buffer.from(token);
+  const expected = Buffer.from(secret);
+  return { ok: actual.length === expected.length && timingSafeEqual(actual, expected) };
 }
 
 function getClientIp(req) {
@@ -470,10 +443,6 @@ function getDeviceHash(req, body = {}) {
     || req.headers?.['x-device-hash']
     || ''
   );
-}
-
-function todayKey(date = new Date()) {
-  return currentDateKey(date);
 }
 
 function currentDateKey(date = new Date()) {

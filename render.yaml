@@ -15,3 +15,9 @@ services:
         value: "22"
       - key: NODE_ENV
         value: production
+      - key: BOT_TOKEN
+        sync: false
+      - key: API_GATEWAY_SESSION_SECRET
+        generateValue: true
+      - key: WALLET_DATA_FILE
+        sync: false

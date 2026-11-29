@@ -2874,7 +2874,9 @@ async function startGuanDan(tableKey = 'novice', options = {}) {
       onlineBackend = 'colyseus';
       multiUI.startOnline();
       buryDdzLayer();
-      const uid = window.__teaUid || pinusUid || `h5_${Date.now()}`;
+      const sessionToken = await waitForMatchSessionToken(4000);
+      const uid = window.__teaParlorSessionUserId;
+      if (!sessionToken || !uid) throw new Error('auth_failed');
       const name = appState?.profile?.name || nodes.playerName?.textContent || '茶馆';
       const dualKey = options.dualRoomKey
         ? (normalizeDualRoomKey(options.dualRoomKey, 'gd') || options.dualRoomKey)
@@ -2890,7 +2892,7 @@ async function startGuanDan(tableKey = 'novice', options = {}) {
         name,
         roomId: dualKey || tableKey || 'novice',
         currency,
-        token: window.__teaSessionToken || undefined,
+        token: sessionToken,
         fresh: !dualKey,
       });
       if (session?.room) multiUI.applyServerSnap(session.room);
@@ -6368,7 +6370,7 @@ function syncMatchOverlay(room) {
 
 function applyOnlineDdzScores(g) {
   const delta = Number(g.score) || 0;
-  applyDelta(g.currency || 'ingot', delta);
+  if (g.onlineBackend !== 'colyseus') applyDelta(g.currency || 'ingot', delta);
   g.platformFee = 0;
   g.platformFeeKind = null;
   return { payout: delta, fee: 0, kind: null };
@@ -6409,6 +6411,8 @@ function applyPinusRoom(room, roomMeta, currency) {
     online: true,
     onlineBackend: onlineBackend || room.backend || 'pinus',
     pinusRoomId: room.id,
+    walletSettlementStatus: room.walletSettlementStatus || null,
+    _settledWallet: game?.pinusRoomId === room.id ? game._settledWallet : false,
     phase: mappedPhase,
     hands,
     bottom: Array.isArray(room.bottom) && room.bottom.length
@@ -6555,6 +6559,15 @@ async function pinusSync(actionFn) {
       if (game.phase === 'settle' && !game._settledWallet && game.score != null) {
         game._settledWallet = true;
         const settled = applyOnlineDdzScores(game);
+        const token = getLobbySessionToken();
+        if (game.onlineBackend === 'colyseus' && game.walletSettlementStatus === 'committed' && token) {
+          fetchWalletSummary(token).then((summary) => {
+            if (token !== getLobbySessionToken()) return;
+            applyServerShadowBalance(summary);
+            saveState();
+            renderAccount();
+          }).catch(() => showLobbyToast('积分余额同步失败，请重试'));
+        }
         game.platformFee = settled.fee;
         appState.records.unshift({
           roomName: game.roomName,
@@ -7544,6 +7557,7 @@ function ddzSettleSnapshot() {
     doubleProduct: game.doubleProduct || 1,
     currency: game.currency || 'ingot',
     online: !!game.online,
+    walletSettlementStatus: game.onlineBackend === 'colyseus' ? (game.walletSettlementStatus || 'pending') : null,
     // P0-02: authoritative breakdown (server settleV2 online; shared engine locally)
     settleV2: game.settleV2 || null,
     roomName: game.roomName || '',
@@ -7592,6 +7606,11 @@ function showDdzResultModal() {
   if (game.bombCount) bits.push(`炸弹段×${game.bombCount}`);
   if (game.chainBombEvents) bits.push(`连炸×${game.chainBombEvents}`);
   if (game.doubleProduct && game.doubleProduct > 1) bits.push(`加倍×${game.doubleProduct}`);
+  if (game.onlineBackend === 'colyseus') {
+    bits.push(game.walletSettlementStatus === 'committed' ? '积分已入账'
+      : game.walletSettlementStatus === 'practice' ? '练习局 · 无账本变动'
+      : '结算待确认');
+  }
   if (nodes.ddzSub) nodes.ddzSub.textContent = bits.join(' · ');
 
   const scores = game.scores || [game.score, 0, 0];

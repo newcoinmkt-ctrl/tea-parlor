@@ -1097,6 +1097,7 @@ export class WalletService {
   }
 
   #completeFirstGamesForInvitees({ intent, participants, participantMeta = [] }) {
+    if (intent.reason === 'forfeit' || intent.reason === 'draw') return [];
     const metaByUserId = new Map(
       (Array.isArray(participantMeta) ? participantMeta : [])
         .map((item, index) => [String(item.userId || item.user_id || item.id || participants[index] || ''), item])

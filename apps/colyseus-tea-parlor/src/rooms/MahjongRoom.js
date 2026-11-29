@@ -31,7 +31,10 @@ export class MahjongRoom extends Room {
     this.setMetadata({ game: 'mahjong', roomKey });
     this.autoDispose = true;
     this.patchRate = null;
-    this.sessionSecret = options.sessionSecret ?? process.env.API_GATEWAY_SESSION_SECRET ?? null;
+    this.sessionSecret = process.env.API_GATEWAY_SESSION_SECRET || null;
+    if (process.env.NODE_ENV === 'production' && !this.sessionSecret) {
+      throw new Error('SESSION_SECRET_REQUIRED');
+    }
     this.table = new MjTable({
       roomKey,
       mode: options.mode || 'xuezhan',
