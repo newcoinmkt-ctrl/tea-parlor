@@ -596,13 +596,14 @@ export function fitAllHands(root = document) {
       layoutGuandanCols(mg);
     } else {
       const items = [...mg.querySelectorAll(".mg-hand-tile, .mj-tile, .mg-hand-card, .bj-card, .mg-card")];
+      const mjv2 = typeof document !== "undefined" && document.documentElement.classList.contains("cg-mj-v2");
       if (items.length) {
         const isTile = items.some((el) => el.classList.contains("mg-hand-tile") || el.classList.contains("mj-tile"));
         // play9v2: mahjong / multi hands use JJ-style overlap fan (not 九宫格)
         layoutOverlapRow(mg, items, {
-          maxW: isTile ? 36 : 40,
-          minW: isTile ? 28 : 24,
-          minPeek: isTile ? 16 : 12,
+          maxW: isTile ? (mjv2 ? 50 : 36) : 40,
+          minW: isTile ? (mjv2 ? 38 : 28) : 24,
+          minPeek: isTile ? (mjv2 ? 28 : 16) : 12,
           ratio: isTile ? 1.45 : 1.42,
           allowScroll: true,
         });
