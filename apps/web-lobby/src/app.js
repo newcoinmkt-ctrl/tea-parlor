@@ -5959,9 +5959,10 @@ function renderDdzRooms(variantId = ddzVariant) {
       + `<span class="p0-queue">${queue}</span>`
       + `<span class="room-action">${selected ? '已选' : '进入'}</span>`
       // chaguan-ui v2 room-card parts (hidden by legacy skin; real ROOMS data)
-      + `<span class="cg-room-base" aria-hidden="true"><small>底分</small><b>${room.stake}</b></span>`
-      + `<span class="cg-room-foot" aria-hidden="true"><i class="cg-room-need">${tierNeedShort(room)}</i><i class="cg-room-on">${format(room.online || 0)} 人</i></span>`
+      + `<span class="cg-room-base" aria-hidden="true"><small>底分</small><b>${format(room.stake)}</b></span>`
+      + `<span class="cg-room-foot" aria-hidden="true"><i class="cg-room-need">${tierNeedShort(room)}</i><i class="cg-room-on">${format(room.online || 0)} 人在线</i></span>`
       + (room.id === rec.id ? '<span class="cg-room-tag" aria-hidden="true">推荐</span>' : '')
+      + (selected ? '<span class="cg-room-chk" aria-hidden="true"></span>' : '')
       + `<span class="cg-room-lock" aria-hidden="true"></span>`
       + `</button>`
     );
@@ -5973,6 +5974,14 @@ function renderDdzRooms(variantId = ddzVariant) {
     const bal = ddzLane === 'season' ? getCrypto() : appState.ingots;
     cgHint.textContent = String(rooms.filter((r) => bal >= r.minEntry).length);
   }
+  const cgSel = document.getElementById('ddzCgSelected');
+  if (cgSel) {
+    const si = rooms.findIndex((r) => r.id === selectedDdzRoomId);
+    const lab = si >= 0 ? (DDZ_TIER_LABEL[si] || rooms[si].name) : '';
+    cgSel.textContent = lab ? (lab.endsWith('场') ? lab : lab + '场') : '—';
+  }
+  const coinVal = document.getElementById('ddzRoomCoinVal');
+  if (coinVal) coinVal.textContent = format(ddzLane === 'season' ? getCrypto() : appState.ingots);
 
   const hint = document.querySelector('.p0-dock-hint');
   if (hint) hint.textContent = '快速开始=联网匹配已选场次 · 人机畅玩不经匹配';

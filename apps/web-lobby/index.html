@@ -861,6 +861,8 @@
                 <p>斗地主</p>
                 <h1>选择场次</h1>
               </div>
+              <button class="cg-modebtn" type="button" aria-label="玩法">经典玩法</button>
+              <div class="cg-room-coin" id="ddzRoomCoin" aria-label="金币"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#F2C23F" stroke="#B97E10" stroke-width="1.6"/><rect x="8.5" y="8.5" width="7" height="7" rx="1.2" fill="none" stroke="#B97E10" stroke-width="1.8"/></svg><span class="num" id="ddzRoomCoinVal">0</span></div>
             </div>
             <div class="section-head">
               <div>
@@ -885,7 +887,7 @@
               <!-- 由 JS 按玩法 Tab 渲染，参照 QQ 斗地主 -->
             </div>
             <p class="p0-field-select" id="ddzFieldSelect" aria-live="polite">已选场次：新手 · 点卡片或快速开始</p>
-            <p class="cg-room-hint" aria-live="polite">当前金币可进 <b id="ddzCgEnterable">0</b> 个场次<br><small>金币不足的场次已上锁 · 可领每日补给（影子金币）</small></p>
+            <p class="cg-room-hint" aria-live="polite">当前金币可进 <b id="ddzCgEnterable">0</b> 个场次 · 已为你选中 <b id="ddzCgSelected">新手场</b><br><small>快速开始 = 按所选场次联网匹配</small></p>
 
             <div class="start-strip p0-start-dock">
               <button class="friend-room-button" type="button" data-lobby-action="friend-room">好友房</button>

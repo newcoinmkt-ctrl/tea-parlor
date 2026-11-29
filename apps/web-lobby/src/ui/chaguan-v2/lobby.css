@@ -11,7 +11,10 @@ html:not([data-cg-ui="v2"]) .cg-room-base,
 html:not([data-cg-ui="v2"]) .cg-room-foot,
 html:not([data-cg-ui="v2"]) .cg-room-tag,
 html:not([data-cg-ui="v2"]) .cg-room-lock,
-html:not([data-cg-ui="v2"]) .cg-room-hint { display: none !important; }
+html:not([data-cg-ui="v2"]) .cg-room-hint,
+html:not([data-cg-ui="v2"]) .cg-modebtn,
+html:not([data-cg-ui="v2"]) .cg-room-coin,
+html:not([data-cg-ui="v2"]) .cg-room-chk { display: none !important; }
 
 html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) body {
   background: var(--cg-bg-page-deep) !important;
@@ -332,37 +335,141 @@ html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(.room-band, #cgBoost) .start-s
 }
 html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(.room-band, #cgBoost) .p0-dock-hint { color: var(--cg-text-muted) !important; }
 
-/* Landscape room select ≈ design: left tabs | 3-col grid | bottom dock */
+/* room-select v2 chrome: 经典玩法 + coin pill + selected check (hidden on legacy) */
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) .cg-modebtn {
+  display: none; align-items: center; gap: 4px; height: 44px; padding: 0 12px 0 16px; margin-left: 8px;
+  border-radius: 999px; background: rgba(6, 12, 36, .55) !important; color: var(--cg-gold-soft) !important;
+  box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .7); font-size: 15px; font-weight: 800; letter-spacing: 1px; border: 0 !important;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) .cg-modebtn::after {
+  content: ""; width: 18px; height: 18px; margin-left: 2px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F5D06A' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / 18px no-repeat;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) .cg-room-coin {
+  display: none; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 8px; margin-left: auto;
+  border-radius: 999px; background: var(--cg-glass, rgba(8,14,40,.55)); box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .45);
+  font-size: 18px; font-weight: 800; color: #F7F3EA;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) .cg-room-coin svg { width: 26px; height: 26px; display: block; flex-shrink: 0; }
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) .cg-room-chk {
+  display: none; position: absolute; right: 10px; top: 10px; width: 26px; height: 26px; border-radius: 50%;
+  background: #FFE9A8; z-index: 3; box-shadow: 0 2px 0 #8F6510;
+}
+html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) .cg-room-chk::after {
+  content: ""; position: absolute; inset: 5px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237A4306' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l5 5 9-10'/%3E%3C/svg%3E") center / 16px no-repeat;
+}
+
+/* Landscape room select v2 (2026-11-29): 4 equal character cards, top 玩法+场次+金币, bottom 人机练习/快速开始 */
 @media (orientation: landscape) and (max-height: 520px) {
   html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(.lobby-shell, #cgBoost).lobby-view-rooms { padding: 0 !important; max-width: none !important; width: 100% !important; }
   html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(.lobby-view-rooms, #cgBoost) .lobby-stage,
   html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(.lobby-view-rooms, #cgBoost) .stage-content { padding: 0 !important; margin: 0 !important; background: none !important; box-shadow: none !important; border: 0 !important; max-width: none !important; }
   html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"]:not([hidden]) {
-    display: grid !important; grid-template-columns: 104px 1fr; grid-template-rows: auto 1fr auto; column-gap: 18px; row-gap: 8px;
-    padding: 10px 12px 10px !important; height: var(--tg-vh, 100dvh) !important; min-height: var(--tg-vh, 100dvh) !important; box-sizing: border-box; margin: 0 !important; max-width: none !important;
+    display: grid !important; grid-template-columns: 1fr auto auto; grid-template-rows: 52px 1fr 56px; column-gap: 12px; row-gap: 8px;
+    padding: 8px 24px 12px !important; height: var(--tg-vh, 100dvh) !important; min-height: var(--tg-vh, 100dvh) !important; box-sizing: border-box; margin: 0 !important; max-width: none !important;
+    position: relative;
   }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .view-head { grid-column: 1 / -1; grid-row: 1; display: flex !important; align-items: center; gap: 10px; margin: 0 !important; padding: 0 !important; }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .view-head p { display: none; }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .view-head h1 { font-size: 20px !important; margin: 0 !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .view-head {
+    grid-column: 1 / -1; grid-row: 1; display: flex !important; align-items: center; gap: 10px; margin: 0 !important; padding: 0 !important; position: relative; z-index: 2;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .view-head p {
+    display: block !important; margin: 0 !important; font-size: 12px !important; font-weight: 700; letter-spacing: 1px; color: var(--cg-text-muted) !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .view-head h1 { font-size: 21px !important; margin: 0 !important; letter-spacing: 3px; font-weight: 800 !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .view-head .view-back-button {
+    width: 44px !important; height: 44px !important; min-width: 44px !important; min-height: 44px !important; padding: 0 !important; font-size: 0 !important;
+    background: rgba(8, 14, 40, .55) !important; border-radius: 50% !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F7F3EA' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important; background-position: 14px center !important; background-size: 20px !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .view-head .cg-modebtn,
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .view-head .cg-room-coin { display: flex !important; }
   html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .section-head { display: none !important; }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .p0-lane-seg { grid-column: 1; grid-row: 2; display: flex !important; flex-direction: column; gap: 8px; align-self: start; padding: 0 !important; background: none !important; box-shadow: none !important; width: 104px; margin: 0 !important; }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .p0-lane-seg button:not(.on) { height: 50px; background: rgba(12, 27, 74, .72) !important; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .12) !important; border-radius: 14px !important; font-size: 15px !important; width: 100% !important; position: relative; }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .p0-lane-seg button.on { height: 50px; width: 100% !important; position: relative; font-size: 15px !important; }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .p0-lane-seg button.on::after { content: ""; position: absolute; right: -9px; top: 50%; margin-top: -8px; border: 8px solid transparent; border-left-color: #E8B84A; border-right: 0; }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > #ddzRoomGrid { grid-column: 2; grid-row: 2; display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 9px !important; align-content: start; margin: 0 !important; padding: 0 !important; overflow: visible; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .p0-lane-seg {
+    position: absolute !important; left: 510px; top: 8px; transform: translateX(-50%); z-index: 3;
+    display: flex !important; flex-direction: row !important; gap: 0; padding: 4px !important;
+    border-radius: 999px !important; background: rgba(6, 12, 36, .7) !important; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .16) !important;
+    width: auto !important; margin: 0 !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .p0-lane-seg button:not(.on),
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .p0-lane-seg button.on {
+    width: 136px !important; height: 40px !important; min-height: 40px !important; border-radius: 999px !important; font-size: 16px !important; font-weight: 800 !important; letter-spacing: 2px; position: relative;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .p0-lane-seg button:not(.on) { background: transparent !important; box-shadow: none !important; color: var(--cg-text-secondary) !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .p0-lane-seg button.on { background: linear-gradient(#FBDD85, #E8B84A) !important; color: var(--cg-text-on-gold) !important; box-shadow: 0 3px 0 #8F6510 !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .p0-lane-seg button.on::after { content: none !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > #ddzRoomGrid {
+    grid-column: 1 / -1; grid-row: 2; display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 14px !important;
+    align-content: stretch; align-items: stretch; margin: 0 !important; padding: 6px 0 0 !important; overflow: visible; min-height: 0;
+  }
   html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > #ddzFieldSelect { display: none !important; }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .cg-room-hint { grid-column: 1 / span 2; grid-row: 3; align-self: center; padding-left: 8px; margin: 0; max-width: 300px; font-size: 12px; }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .cg-room-hint small { font-size: 11px; }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .start-strip { grid-column: 2; grid-row: 3; justify-self: end; display: flex !important; flex-direction: row !important; align-items: center; gap: 12px; background: none !important; transform: none !important; left: auto !important; bottom: auto !important; margin: 0 !important; padding: 0 !important; position: static !important; width: auto !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .cg-room-hint {
+    grid-column: 1; grid-row: 3; align-self: center; padding: 0; margin: 0; max-width: none; font-size: 13px; color: var(--cg-text-secondary);
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .cg-room-hint small { font-size: 13px; color: var(--cg-text-secondary); }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .start-strip {
+    grid-column: 2 / -1; grid-row: 3; justify-self: end; display: flex !important; flex-direction: row !important; align-items: center; gap: 12px;
+    background: none !important; transform: none !important; left: auto !important; bottom: auto !important; margin: 0 !important; padding: 0 !important; position: static !important; width: auto !important;
+  }
   html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .start-strip .p0-dock-hint { display: none !important; }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .start-strip .friend-room-button { display: inline-flex !important; align-items: center; justify-content: center; visibility: visible !important; }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .start-strip .friend-room-button:not([data-lobby-action="friend-room"]) { min-width: 0 !important; width: auto !important; padding: 0 12px !important; font-size: 13px !important; height: 40px; min-height: 40px !important; letter-spacing: 1px; white-space: nowrap; }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .start-strip .friend-room-button[data-lobby-action="friend-room"] { min-width: 120px !important; width: auto !important; height: 52px; font-size: 20px !important; white-space: nowrap; padding: 0 18px !important; }
-  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .start-strip .quick-start-button { min-width: 176px !important; width: auto !important; height: 52px; white-space: nowrap; padding: 0 22px !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .start-strip .friend-room-button[data-lobby-action="friend-room"],
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .start-strip #ddzRoomInvite { display: none !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .start-strip #ddzLocalPlay {
+    display: inline-flex !important; align-items: center; justify-content: center; visibility: visible !important;
+    min-width: 128px !important; width: auto !important; height: 50px !important; min-height: 50px !important; padding: 0 22px !important;
+    font-size: 0 !important; letter-spacing: 2px; white-space: nowrap; border-radius: 999px !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .start-strip #ddzLocalPlay::after { content: "人机练习"; font-size: 18px; font-weight: 800; letter-spacing: 2px; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(section.room-band, #cgBoost)[data-room-game="doudizhu"] > .start-strip .quick-start-button {
+    min-width: 220px !important; width: auto !important; height: 56px !important; min-height: 56px !important; white-space: nowrap; padding: 0 28px !important; font-size: 25px !important; letter-spacing: 6px !important;
+  }
   html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) :is(.lobby-view-rooms, #cgBoost) > .topbar { display: none !important; }
+
+  /* 4 character cards — match tables/room-select-v2 */
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card {
+    height: 222px !important; min-height: 222px !important; padding: 14px 14px 50px !important; border-radius: 22px !important; overflow: visible !important;
+    box-shadow: 0 5px 0 var(--c3, #135E43), 0 12px 20px rgba(0, 0, 0, .4), inset 0 0 0 2px rgba(255, 255, 255, .32) !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card .room-name-center::after { content: "场"; }
+
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card.is-selected,
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card[aria-pressed="true"] {
+    box-shadow: 0 0 0 3px #FFE9A8, 0 0 24px rgba(245, 208, 106, .8), 0 5px 0 var(--c3, #432581), 0 12px 20px rgba(0, 0, 0, .4) !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card .room-name-center { font-size: 21px !important; font-weight: 900 !important; letter-spacing: 3px; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .cg-room-base { flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 28px; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .cg-room-base small { font-size: 12.5px; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .cg-room-base b { font-size: 40px; text-shadow: 0 3px 0 rgba(0, 0, 0, .25); }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card[data-cg-tier="3"] .cg-room-base b { font-size: 33px; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .cg-room-foot {
+    left: 0; right: 0; bottom: 0; height: 50px; padding: 0 14px; border-radius: 0 0 22px 22px;
+    background: rgba(0, 0, 0, .28); flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; font-size: 13.5px;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .cg-room-need { background: none; padding: 0; font-weight: 800; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .cg-room-on { font-size: 12px; opacity: .9; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .cg-room-tag {
+    left: -4px; top: -10px; padding: 3px 12px; border-radius: 12px 12px 12px 4px; font-size: 12.5px; box-shadow: 0 2px 0 #8A2216;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .cg-room-chk { display: grid; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card::after {
+    width: 130px !important; height: 156px !important; top: auto !important; right: -6px !important; bottom: 52px !important;
+    background-size: contain !important; background-position: right bottom !important; filter: drop-shadow(0 6px 5px rgba(0, 0, 0, .4)); opacity: 1;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card[data-cg-tier="0"] { --c1: #5FD2A2; --c2: #1F8A62; --c3: #135E43; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card[data-cg-tier="1"] { --c1: #7EA0F5; --c2: #3753C2; --c3: #22337F; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card[data-cg-tier="2"] { --c1: #B98BF2; --c2: #6A3FC4; --c3: #432581; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card[data-cg-tier="3"] { --c1: #FFB273; --c2: #D9682A; --c3: #8F3F12; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card[data-cg-tier="0"]::after { background-image: url("../../../public/assets/chaguan-v2/char-spirit.webp") !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card[data-cg-tier="1"]::after { background-image: url("../../../public/assets/chaguan-v2/char-waiter.webp") !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card[data-cg-tier="2"]::after { background-image: url("../../../public/assets/chaguan-v2/char-teagirl.webp") !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card[data-cg-tier="3"]::after { background-image: url("../../../public/assets/chaguan-v2/char-master.webp") !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card.is-locked { overflow: hidden !important; }
 }
 
-/* Ed 定档：场次 4 卡（新手/初级/中级/高级）— 紧凑排版，避免底分/入场/在线人数互相覆盖 */
+
+
+/* Portrait only: compact 4-card stack so 底分/入场/在线不互相覆盖. Landscape uses the v2 character-card rules above. */
+@media (orientation: portrait), (min-height: 521px) {
 html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card { padding: 22px 10px 10px 12px !important; height: 132px !important; overflow: hidden; }
 html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card .room-name-center { font-size: 18px !important; }
 html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .cg-room-base { margin-top: 4px; gap: 4px; }
@@ -373,3 +480,4 @@ html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .cg-room-need { paddi
 html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .cg-room-on { white-space: nowrap; }
 html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .cg-room-tag { font-size: 11px; padding: 2px 10px 2px 8px; }
 html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *) #ddzRoomGrid .room-card::after { width: 44px; height: 44px; top: 18px; right: 4px; }
+}
