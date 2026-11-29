@@ -14,7 +14,7 @@ const RANKS = ['', '头游', '二游', '三游', '末游'];
 const GD_RANK = { 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9', 10: '10', 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
 
 /** @param {object} c renderSettlement config (design schema) + {asset, avatarHTML} */
-export function settlementStageHTML(c) {
+function stageHeadHTML(c) {
   const win = c.mood === 'win';
   const R = win
     ? { a: '#FF9078', b: '#E65A43', c: '#C73A27', t1: '#B8321F', t2: '#8A2216', f: '#6E1A10', st: '#FFE9A8' }
@@ -23,18 +23,24 @@ export function settlementStageHTML(c) {
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const cols = ['#FFE06A', '#FF8A70', '#7CFFB8', '#8AA6F2', '#fff'];
   const confetti = win ? Array.from({ length: 32 }, () => `<i class="cgs-cf" style="left:${(rnd() * 844).toFixed(1)}px;top:${(rnd() * 230 + 8).toFixed(1)}px;background:${cols[Math.floor(rnd() * 5)]};transform:rotate(${(rnd() * 180).toFixed(0)}deg)"></i>`).join('') : '';
+  return `  <img class="cgs-bg" src="${esc(c.bg)}" alt=""><div class="cgs-dim"></div><div class="cgs-confetti" aria-hidden="true">${confetti}</div>
+  <button class="cg-ibtn cgs-back" type="button" data-cg-settle="lobby" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div class="cgs-ribbon ${win ? 'win' : 'lose'}"><svg viewBox="0 0 360 70" aria-hidden="true"><defs><linearGradient id="cgsRg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${R.a}"/><stop offset=".55" stop-color="${R.b}"/><stop offset="1" stop-color="${R.c}"/></linearGradient><linearGradient id="cgsRt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${R.t1}"/><stop offset="1" stop-color="${R.t2}"/></linearGradient></defs>
+   <path d="M0 14h46v46H0l16-23z" fill="url(#cgsRt)"/><path d="M360 14h-46v46h46l-16-23z" fill="url(#cgsRt)"/>
+   <path d="M36 4h288v52H36z" fill="url(#cgsRg)" stroke="${R.st}" stroke-width="3"/><path d="M36 56l12 10V56zM324 56l-12 10V56z" fill="${R.f}"/><path d="M44 9h272" stroke="rgba(255,255,255,.5)" stroke-width="2"/></svg><div class="tx">${esc(c.title)}</div></div>
+  ${c.sub ? `<div class="cgs-sub">${esc(c.sub)}</div>` : ''}`;
+}
+
+/** @param {object} c renderSettlement config (design schema) + {asset, avatarHTML} */
+export function settlementStageHTML(c) {
+  const win = c.mood === 'win';
   const rows = (c.rows || []).map((r) => `<div class="cgs-row${r.me ? ' me' : ''}${r.delta < 0 ? ' lose-row' : ''}" data-seat="${esc(r.seat ?? '')}">
     ${r.rank ? `<span class="cgs-rank r${r.rank}">${RANKS[r.rank]}</span>` : ''}
     <div class="cgs-avt">${r.avtHTML || `<img src="${esc(r.avt)}" alt="">`}</div>
     <div class="cgs-who"><div class="nm"><span class="tx">${esc(r.name)}</span>${(r.tags || []).map((t) => `<span class="cgs-tag ${esc(t.c || '')}">${t.crown ? CROWN : ''}${esc(t.t)}</span>`).join('')}</div>${r.ex ? `<div class="ex">${r.ex}</div>` : ''}</div>
     <div><div class="cgs-dl ${r.delta >= 0 ? 'w' : 'l'}">${fmtDelta(r.delta)}</div><div class="cgs-after">${esc(r.after || '')}</div></div></div>`).join('');
   return `<div class="cg-stage cgs-stage cgs-${esc(c.kind || 'ddz')}${win ? ' is-win' : ' is-lose'}">
-  <img class="cgs-bg" src="${esc(c.bg)}" alt=""><div class="cgs-dim"></div><div class="cgs-confetti" aria-hidden="true">${confetti}</div>
-  <button class="cg-ibtn cgs-back" type="button" data-cg-settle="lobby" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-  <div class="cgs-ribbon ${win ? 'win' : 'lose'}"><svg viewBox="0 0 360 70" aria-hidden="true"><defs><linearGradient id="cgsRg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${R.a}"/><stop offset=".55" stop-color="${R.b}"/><stop offset="1" stop-color="${R.c}"/></linearGradient><linearGradient id="cgsRt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${R.t1}"/><stop offset="1" stop-color="${R.t2}"/></linearGradient></defs>
-   <path d="M0 14h46v46H0l16-23z" fill="url(#cgsRt)"/><path d="M360 14h-46v46h46l-16-23z" fill="url(#cgsRt)"/>
-   <path d="M36 4h288v52H36z" fill="url(#cgsRg)" stroke="${R.st}" stroke-width="3"/><path d="M36 56l12 10V56zM324 56l-12 10V56z" fill="${R.f}"/><path d="M44 9h272" stroke="rgba(255,255,255,.5)" stroke-width="2"/></svg><div class="tx">${esc(c.title)}</div></div>
-  ${c.sub ? `<div class="cgs-sub">${esc(c.sub)}</div>` : ''}
+  ${stageHeadHTML(c)}
   <div class="cgs-gshadow" style="left:0;top:326px;width:140px"></div>
   <img class="cgs-char" src="${esc(c.mascot)}" style="left:${c.mascotX || 4}px;top:${c.mascotTop || 132}px;height:${c.mascotH || 200}px" alt="">
   <div class="cgs-sheet${c.compact ? ' compact' : ''}">${rows}</div>
@@ -202,6 +208,92 @@ export function gdSettleConfig(d, { asset = '', avatarHTML = null, myCoins = nul
   };
 }
 
+
+/* ---------------- DDZ scene (doudizhu-settlement-v2, 2026-11-29) ----------------
+ * 立绘 scene + big 飘分 + remaining hands + compact 倍数卡. Pure builder (exported for tests);
+ * the detailed row/panel layout above stays available for 麻将 / 掼蛋 and as the data source (cfg). */
+const SUIT_RED = new Set(['♥', '♦']);
+function miniCard(c) {
+  const t = String(c?.t ?? '');
+  const suit = t[0];
+  const rank = t.slice(1);
+  const joker = !/[♠♥♦♣]/.test(suit);
+  if (joker) return `<i class="cgd-mc joker${c?.red ? ' red' : ''}"><b>${esc(t.replace(/王|joker/i, '').slice(0, 1) || '王')}</b><small>王</small></i>`;
+  return `<i class="cgd-mc${SUIT_RED.has(suit) || c?.red ? ' red' : ''}"><b>${esc(rank)}</b><small>${esc(suit)}</small></i>`;
+}
+function remHTML(cards, left, top) {
+  if (!cards?.length) return '';
+  // ≤9 cards per row (design: 32px cards, 15px peek); a spring leaves 17 → two rows
+  const rows = [];
+  for (let i = 0; i < cards.length; i += 9) rows.push(cards.slice(i, i + 9));
+  return `<div class="cgd-rem" style="left:${left}px;top:${top}px">${rows.map((r) => `<div class="cgd-remrow">${r.map(miniCard).join('')}</div>`).join('')}</div>`;
+}
+function bigScore(d, x, y, fs, draw) {
+  if (draw) return '';
+  const v = fmtDelta(d);
+  return `<div class="cgd-big ${d >= 0 ? 'win' : 'lose'}" data-t="${esc(v)}" style="left:${x}px;top:${y}px;font-size:${fs}px"><span>${esc(v)}</span></div>`;
+}
+export function ddzSceneHTML(cfg, snap, { asset = '', avatarHTML = null, myCoins = null } = {}) {
+  const me = Number.isInteger(snap.me) ? snap.me : 0;
+  const v2 = snap.settleV2 || null;
+  const L = Number.isInteger(v2?.landlordIndex) ? v2.landlordIndex : snap.landlord;
+  const deltas = (v2?.deltas || snap.scores || [0, 0, 0]).map((x) => Number(x) || 0);
+  const draw = Boolean(v2?.draw);
+  const names = snap.names || [];
+  const left = (me + 1) % 3;
+  const right = (me + 2) % 3;
+  const win = (i) => !draw && deltas[i] > 0;
+  const role = (i) => (i === L ? '地主' : '农民');
+  const lost = (i) => !draw && !win(i);
+  const charOf = (i, base) => `${asset}${base}${lost(i) ? '-sad' : ''}.webp`;
+  const who = (i, x, y) => `<div class="cgd-who${i === L ? ' dz' : ''}" style="left:${x}px;top:${y}px"><i></i>${esc(names[i] || `玩家${i + 1}`)} · ${role(i)}</div>`;
+  const crown = (i, x, y) => (i === L ? `<svg class="cgd-crown" viewBox="0 0 24 20" style="left:${x}px;top:${y}px" aria-hidden="true"><path d="M2 17l1.5-11 5 5L12 3l3.5 8 5-5L22 17z" fill="#FFE06A" stroke="#8A5A18" stroke-width="1.5" stroke-linejoin="round"/></svg>` : '');
+  const mine = win(me) ? 'char-spirit-cheer' : (draw ? 'char-spirit' : 'char-spirit-sad');
+  const remain = snap.remain || [];
+  // compact 倍数卡
+  const base = v2?.roomBase ?? snap.stake ?? 0;
+  const farmers = [0, 1, 2].filter((k) => k !== L);
+  const shareTxt = [...new Set(farmers.map((k) => fmtDelta(deltas[k])))].join(' / ');
+  let card;
+  if (draw) {
+    card = '<div class="cgd-li">全不叫 · 流局不扣筹码</div><div class="cgd-tot">下一局重新发牌</div>';
+  } else {
+    const items = v2 ? (v2.items || []).filter((it) => it.on) : [];
+    let line = `底分<b>${esc(num(base))}</b>`;
+    let mult = 1;
+    if (v2) {
+      for (const it of items) { line += `× ${esc(it.label)}<b>${esc(it.mul)}</b>`; mult *= Number(it.mul) || 1; }
+      if (v2.multipleCapped?.[me]) line += `· 封顶<b>${esc(v2.capMultiple)}</b>`;
+    } else {
+      mult = Number(snap.multiplier) || 1;
+      line += `× 倍数<b>${esc(mult)}</b>`;
+    }
+    const anyCap = (v2?.carryLimited || []).some(Boolean);
+    card = `<div class="cgd-li">${line}</div><div class="cgd-tot">倍数 ×${esc(mult)} · 每位农民<b>${esc(shareTxt)}</b></div>${anyCap ? '<div class="cgd-note">输赢不超过携带筹码</div>' : ''}`;
+  }
+  const meName = names[me] || '我';
+  const meTag = me === L ? '<i class="tg dz">地</i>' : '<i class="tg">农</i>';
+  return `<div class="cg-stage cgs-stage cgs-ddz cgd-scene${win(me) ? ' is-win' : ' is-lose'}">
+  ${stageHeadHTML({ ...cfg, sub: '' })}
+  <div class="cgd-gshadow" style="left:252px;top:268px"></div>
+  <img class="cgd-char" src="${esc(charOf(left, 'char-waiter'))}" style="left:268px;top:130px;height:146px" alt="">
+  ${who(left, 254, 280)}${crown(left, 296, 118)}
+  ${bigScore(deltas[left], 318, 92, 46, draw)}
+  ${remHTML(remain[left], 340, 196)}
+  <div class="cgd-gshadow" style="left:640px;top:268px"></div>
+  <img class="cgd-char" src="${esc(charOf(right, 'char-teagirl'))}" style="left:654px;top:130px;height:150px" alt="">
+  ${crown(right, 690, 118)}${who(right, 648, 282)}
+  ${bigScore(deltas[right], 700, 66, 46, draw)}
+  ${remHTML(remain[right], 506, 196)}
+  <div class="cgd-gshadow" style="left:6px;top:322px;width:112px"></div>
+  <img class="cgd-char" src="${esc(`${asset}${mine}.webp`)}" style="left:6px;top:156px;height:176px" alt="">
+  ${bigScore(deltas[me], 82, 104, 52, draw)}
+  <div class="cgd-acts"><button class="cg-btn cgd-glass" type="button" data-cg-settle="lobby">回大厅</button><button class="cg-btn cg-btn-gold cgd-lg" type="button" data-cg-settle="change">换桌</button><button class="cg-btn cg-btn-jade cgd-lg cgd-again" type="button" data-cg-settle="again">再来一局</button></div>
+  <div class="cgd-plate"><img class="avt" src="${esc(asset)}avatar-1.webp" alt=""><div><div class="nm">${meTag}${esc(meName)}</div><div class="cn"><i class="coin"></i>${esc(myCoins != null ? num(myCoins) : '')}<span class="delta${deltas[me] < 0 ? ' neg' : ''}">${draw ? '' : esc(fmtDelta(deltas[me]))}</span></div></div></div>
+  <div class="cgd-det">${card}</div>
+</div>`;
+}
+
 /* ---------------- mount ---------------- */
 let opts = { asset: './public/assets/chaguan-v2/', avatarHTML: null, readProfile: () => ({}) };
 let current = null;
@@ -253,7 +345,7 @@ export function showSettlement(kind, detail) {
   const o = { asset: opts.asset, avatarHTML: opts.avatarHTML, myCoins: Number.isFinite(myCoins) ? myCoins : null };
   const cfg = kind === 'mj' ? mjSettleConfig(detail, o) : kind === 'gd' ? gdSettleConfig(detail, o) : ddzSettleConfig(detail, o);
   const layer = layerEl();
-  layer.innerHTML = settlementStageHTML(cfg);
+  layer.innerHTML = kind === 'ddz' && !detail.legacyRows ? ddzSceneHTML(cfg, detail, o) : settlementStageHTML(cfg);
   layer.dataset.kind = kind;
   layer.hidden = false;
   current = { kind, id };
