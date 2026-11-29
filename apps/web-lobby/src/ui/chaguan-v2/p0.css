@@ -162,3 +162,31 @@ html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) :is(#ddzSe
 html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) [data-ad-slot]:not([data-ad-slot$="-table-center"]):not([data-ad-slot$="-card-back"]) { display: none !important; }
 html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView [data-ad-slot="doudizhu-table-center"] { pointer-events: none !important; }
 html[data-cg-ui="v2"][data-ad-watermark="off"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) [data-ad-slot$="-table-center"] { display: none !important; }
+
+
+/* ---- 2026-11-29 doudizhu-playing-v2: 74px hands (via hand-layout), 54px actions, 底分/倍数 under the meter ---- */
+@media (orientation: landscape) and (max-height: 520px) {
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #playControls .jj-play-btns :is(.qq-btn, button) {
+    height: 54px !important; min-height: 54px !important; font-size: 22px !important; padding: 0 22px !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #playControls #turnTimer {
+    width: 60px !important; height: 64px !important; min-width: 60px !important; font-size: 21px !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-room-line {
+    position: absolute !important; left: 262px !important; top: 58px !important; z-index: 8;
+    display: flex !important; align-items: center; gap: 8px; margin: 0 !important; padding: 0 !important;
+    background: none !important; border: 0 !important; box-shadow: none !important; color: #F7F3EA !important;
+    width: auto !important; max-width: none !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-room-line :is(#roomName, #tableStatus) { display: none !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-room-line span:has(#stakeLabel) {
+    display: inline-flex !important; align-items: center; height: 28px; padding: 0 10px; border-radius: 999px;
+    background: rgba(6, 12, 36, .62); box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .45); font-size: 13px; font-weight: 800;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #multBadge {
+    position: absolute !important; left: 360px !important; top: 58px !important; z-index: 8;
+    height: 28px !important; min-height: 28px !important; padding: 0 10px !important; margin: 0 !important;
+    display: inline-flex !important; align-items: center !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #multBadge[hidden] { display: none !important; }
+}

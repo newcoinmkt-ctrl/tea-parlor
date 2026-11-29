@@ -530,8 +530,12 @@ export function fitAllHands(root = document) {
   const handArea = root.querySelector("#handArea");
   if (handArea) {
     const wide = (handArea.clientWidth || 360) > 520;
+    const v2land = typeof document !== "undefined"
+      && document.documentElement.getAttribute("data-cg-ui") === "v2"
+      && typeof window !== "undefined"
+      && window.matchMedia?.("(orientation: landscape) and (max-height: 520px)")?.matches;
     // play9v3f: adaptive avatar gutter BEFORE pack so available width is correct
-    const gutter = computeHandAvatarGutter(handArea, { min: 52, max: 68, clearance: 8 });
+    const gutter = computeHandAvatarGutter(handArea, { min: 52, max: v2land ? 96 : 68, clearance: 8 });
     handArea.style.setProperty("--hand-avatar-gutter", gutter + "px");
     handArea.style.setProperty("padding-left", gutter + "px", "important");
     handArea.style.setProperty("padding-right", "12px", "important");
@@ -542,9 +546,9 @@ export function fitAllHands(root = document) {
     handArea.style.setProperty("overflow-x", "auto", "important");
     // play9v3 / JJ: readable rank+suit on TG mobile; scroll > crush below mins
     layoutOverlapRow(handArea, [...handArea.querySelectorAll(".playing-card")], {
-      maxW: wide ? 56 : 48,
-      minW: 42,
-      minPeek: 18,
+      maxW: v2land ? 74 : (wide ? 56 : 48),
+      minW: v2land ? 52 : 42,
+      minPeek: v2land ? 22 : 18,
       ratio: 1.42,
       allowScroll: true,
     });
