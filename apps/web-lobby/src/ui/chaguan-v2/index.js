@@ -13,6 +13,7 @@ import { mountXiangqiShell } from './xiangqi-shell.js';
 import { decorateTables } from './tables.js';
 import { mountP0 } from './p0.js?v=cgp0a';
 import { mountGuandan } from './guandan.js?v=cgp0a';
+import { mountTableV2 } from './table-v2.js';
 
 const ASSET = './public/assets/chaguan-v2/';
 const root = document.documentElement;
@@ -302,6 +303,7 @@ function mount() {
   syncHome();
   syncTabs();
   decorateTables({ asset: ASSET, avatarHTML: selfAvatarHTML, readProfile });
+  mountTableV2();
   mountP0({ asset: ASSET, avatarHTML: selfAvatarHTML });
   mountGuandan({ asset: ASSET, avatarHTML: selfAvatarHTML, readProfile });
   window.__chaguanV2 = { config: { ...cfg }, choices: CG_CHOICES, setFlag: applyFlag, openXiangqi: () => mountXiangqiShell({ asset: ASSET, profile: readProfile(), avatarHTML: selfAvatarHTML, toast: cgToast }), toast: cgToast };

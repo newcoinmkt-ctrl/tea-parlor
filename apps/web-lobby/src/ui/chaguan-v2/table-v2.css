@@ -1,0 +1,176 @@
+/* ==========================================================================
+   茶馆 UI v2 · 斗地主出牌 (doudizhu-playing-v2, 2026-11-29) — landscape only.
+   fan hand · 立绘 + 木牌名牌 opponents · right 聊天 · tight 底分/倍数 chips.
+   Legacy markup stays; this file only repositions / re-skins it.
+   ========================================================================== */
+@media (orientation: landscape) and (max-height: 520px) {
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .side-slot {
+    position: absolute !important; inset: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; max-width: none !important; min-width: 0 !important; height: 100% !important; max-height: none !important;
+    pointer-events: none !important; transform: none !important; margin: 0 !important; padding: 0 !important; z-index: 6 !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .side-slot .character-panel { display: contents !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .side-slot .char-figure-wrap {
+    position: absolute !important; width: auto !important; height: auto !important; max-height: none !important; max-width: none !important; min-height: 0 !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important;
+    background: none !important; overflow: visible !important; display: block !important;
+    filter: drop-shadow(0 8px 6px rgba(0, 0, 0, .45));
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .left-slot .char-figure-wrap { left: 124px !important; top: 122px !important; right: auto !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .right-slot .char-figure-wrap { right: 86px !important; top: 122px !important; left: auto !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .side-slot .char-figure {
+    display: block !important; width: auto !important; max-width: none !important; max-height: none !important; min-height: 0 !important; object-fit: contain !important; filter: none !important;
+    animation: none !important; transform: none !important; position: static !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .left-slot .char-figure { content: url("../../../public/assets/chaguan-v2/char-waiter.webp") !important; height: 152px !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .right-slot .char-figure { content: url("../../../public/assets/chaguan-v2/char-teagirl.webp") !important; height: 156px !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .side-slot .char-chest-logos,
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .side-slot .char-hourglass,
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .side-slot .qq-player-meta { display: none !important; }
+
+  /* 木牌名牌 (JS-built from the live seat data) */
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign {
+    position: absolute; width: 92px; border-radius: 14px; padding: 5px 6px 6px; text-align: center; pointer-events: none;
+    background: linear-gradient(#8A5A2E, #5E3A1B); box-shadow: inset 0 0 0 2px #E8B84A, 0 5px 10px rgba(0, 0, 0, .45);
+    top: 146px; z-index: 7; color: #FFE9A8;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .left-slot .cg-sign { left: 210px; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .right-slot .cg-sign { right: 212px; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign::before,
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign::after { content: ""; position: absolute; top: -14px; width: 3px; height: 14px; background: #C9A15A; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign::before { left: 16px; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign::after { right: 16px; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign.dz { background: linear-gradient(#C8922F, #8A5A18); box-shadow: inset 0 0 0 2px #FFE9A8, 0 5px 10px rgba(0, 0, 0, .45); }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign.is-turn { box-shadow: inset 0 0 0 2px #FFE9A8, 0 0 16px 3px rgba(255, 224, 106, .8), 0 5px 10px rgba(0, 0, 0, .45); }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign .nm { font-size: 12px; font-weight: 700; color: #FFE9A8; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign .ct { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 2px; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign .ct b { font-family: var(--cg-font-num); font-size: 28px; font-weight: 900; color: #fff; line-height: 1; text-shadow: 0 2px 0 rgba(0, 0, 0, .4); }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign .ct b small { font-size: 13px; font-weight: 700; margin-left: 1px; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign .cb {
+    width: 20px; height: 28px; border-radius: 4px; background: linear-gradient(#2B4BA6, #14286E); position: relative;
+    box-shadow: 0 0 0 1.5px #F7F3EA inset, 0 1px 2px rgba(0, 0, 0, .5);
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign .cb::after { content: ""; position: absolute; inset: 4px; border: 1px solid rgba(245, 208, 106, .9); border-radius: 2px; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign .tg {
+    display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #2C9A72; color: #fff;
+    font-size: 10px; font-style: normal; font-weight: 800; margin-right: 4px; vertical-align: 1px; line-height: 1;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign .role {
+    position: absolute; left: 50%; transform: translateX(-50%); top: -31px; display: flex; align-items: center; gap: 4px;
+    padding: 2px 10px 2px 6px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #fff; white-space: nowrap;
+    background: linear-gradient(#FF8A70, #D8442F); box-shadow: 0 2px 0 #8A2216;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-sign .role svg { width: 15px; height: 15px; }
+
+  /* me: 立绘 bottom-left + plate */
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-bottom-bar { pointer-events: none !important; z-index: 18 !important; overflow: visible !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-bottom-bar .self-char { display: contents !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-bottom-bar .char-figure-wrap {
+    position: absolute !important; left: 4px !important; top: -136px !important; width: auto !important; height: auto !important; max-height: none !important; max-width: none !important; bottom: auto !important;
+    filter: drop-shadow(0 8px 6px rgba(0, 0, 0, .45)); background: none !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-bottom-bar .char-figure {
+    content: url("../../../public/assets/chaguan-v2/char-spirit.webp") !important; height: 176px !important; width: auto !important; max-width: none !important; max-height: none !important; min-height: 0 !important;
+    filter: none !important; animation: none !important; transform: none !important; display: block !important; object-fit: contain !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-bottom-bar .char-chest-logos,
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-bottom-bar .char-hourglass { display: none !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-bottom-bar .qq-self-info { display: none !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-bottom-bar .qq-self-info-legacy {
+    position: absolute !important; left: 2px !important; bottom: 4px !important; top: auto !important; right: auto !important; width: max-content !important; max-width: 190px !important; min-width: 118px !important; min-height: 0 !important; max-height: none !important; height: auto !important;
+    display: flex !important; flex-direction: column !important; gap: 1px !important; padding: 5px 12px 5px 10px !important; border-radius: 14px !important;
+    background: var(--cg-glass) !important; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .18) !important; backdrop-filter: blur(6px);
+    transform: none !important; margin: 0 !important; z-index: 19;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-bottom-bar .qq-self-info .char-tag-row { display: flex !important; align-items: center; gap: 4px; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-bottom-bar .qq-self-info .char-name-tag { font-size: 12px !important; font-weight: 700; color: #fff; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-bottom-bar .qq-self-info .player-seat { display: none !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-bottom-bar .qq-self-info .qq-bean-line { font-size: 12px !important; color: var(--cg-gold-bright) !important; font-weight: 800; line-height: 1.2; }
+
+  /* 记牌器: design counter (14 columns) */
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-deck-meter {
+    position: absolute !important; left: 262px !important; top: 8px !important; width: 380px !important; height: 44px !important; margin: 0 !important; padding: 0 4px !important;
+    display: grid !important; grid-template-columns: repeat(14, 1fr) !important; align-items: center !important; gap: 0 !important; border-radius: 14px !important;
+    background: var(--cg-glass) !important; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .18) !important; backdrop-filter: blur(6px);
+    overflow: hidden !important; transform: none !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-deck-meter .qq-meter-label,
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-deck-meter .qq-meter-item[data-rank="16"],
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-deck-meter .qq-meter-item[data-rank="17"] { display: none !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-deck-meter .qq-meter-item {
+    display: flex !important; flex-direction: column !important; align-items: center; gap: 1px !important; padding: 0 !important; margin: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; min-width: 0 !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-deck-meter .qq-meter-item b { order: 0; font-size: 11px !important; font-weight: 700; color: var(--cg-text-muted) !important; font-family: var(--cg-font-num); line-height: 1.1; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-deck-meter .qq-meter-item i { order: 1; font-size: 15px !important; font-weight: 800; font-style: normal; color: #fff !important; font-family: var(--cg-font-num); line-height: 1.1; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-deck-meter .qq-meter-item i.is-zero { color: rgba(255, 255, 255, .28) !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-deck-meter .qq-meter-item[data-rank="bomb"] { order: 20; }
+
+  /* 底分 / 倍数 chips: tight pair under the counter */
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-room-line {
+    position: absolute !important; left: 262px !important; top: 58px !important; height: 28px !important; padding: 0 !important; width: auto !important; margin: 0 !important;
+    transform: none !important; background: none !important; box-shadow: none !important; border: 0 !important; display: flex !important; align-items: center; gap: 6px;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-room-line > span:not(#roomName):not(.qq-status-text) {
+    height: 28px !important; padding: 0 10px !important; margin: 0 !important; border-radius: 999px !important; background: var(--cg-glass) !important;
+    box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .5) !important; font-size: 13px !important; font-weight: 700; display: flex !important; align-items: center; gap: 4px; color: var(--cg-text-secondary) !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-room-line b,
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-room-line #stakeLabel { font-family: var(--cg-font-num); font-size: 16px !important; color: var(--cg-gold-bright) !important; font-weight: 900; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #multBadge {
+    position: absolute !important; left: 352px !important; top: 58px !important; height: 28px !important; padding: 0 10px !important; margin: 0 !important; width: auto !important;
+    border-radius: 999px !important; background: var(--cg-glass) !important; box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .5) !important;
+    font-size: 13px !important; font-weight: 700; display: flex !important; align-items: center; gap: 4px; color: var(--cg-text-secondary) !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #multBadge[hidden] { display: none !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #multBadge b { font-family: var(--cg-font-num); font-size: 16px; color: var(--cg-gold-bright); font-weight: 900; }
+
+  /* 聊天: right-side round button */
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #cgDdzChat {
+    position: absolute; right: 12px; top: 150px; width: 48px; height: 48px; border: 0; border-radius: 50%; padding: 0; display: grid; place-items: center; z-index: 30; pointer-events: auto;
+    background: rgba(8, 14, 40, .62); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .28), 0 3px 8px rgba(0, 0, 0, .3);
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #cgDdzChat svg { width: 24px; height: 24px; stroke: #F7F3EA; fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #cgDdzChatPop {
+    position: absolute; right: 68px; top: 110px; width: 150px; padding: 8px; border-radius: 14px; z-index: 31; display: grid; gap: 6px;
+    background: rgba(8, 14, 40, .92); box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .5), 0 8px 18px rgba(0, 0, 0, .45);
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #cgDdzChatPop[hidden] { display: none !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #cgDdzChatPop button { height: 30px; border: 0; border-radius: 9px; background: rgba(255, 255, 255, .1); color: #F7F3EA; font-size: 13px; font-weight: 700; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-say {
+    position: absolute; left: 118px; top: 140px; padding: 6px 14px; border-radius: 14px; background: #fff; color: #22305E; font-size: 15px; font-weight: 800; z-index: 32; box-shadow: 0 4px 10px rgba(0, 0, 0, .35);
+  }
+
+  /* fan hand (rotation set per card by hand-layout.js; selected lift rides the same transform) */
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #handArea.cg-fan { overflow: visible !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #handArea.cg-fan .playing-card {
+    transform-origin: 50% calc(100% + 1500px) !important; transform: translateX(var(--cg-tx, 0px)) rotate(var(--cg-rot, 0deg)) translateY(-20px) !important; transition: transform .12s ease !important;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView #handArea.cg-fan .playing-card.selected {
+    transform: translateX(var(--cg-tx, 0px)) rotate(var(--cg-rot, 0deg)) translateY(-42px) !important;
+  }
+
+  /* me plate + 底牌 pill (JS-built from live data) */
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-me-plate {
+    position: absolute; left: 10px; bottom: 10px; z-index: 19; display: flex; align-items: center; gap: 8px; padding: 5px 14px 5px 6px; border-radius: 16px; pointer-events: none;
+    background: var(--cg-glass); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .18); backdrop-filter: blur(6px);
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-me-plate .avt { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-me-plate .nm { font-size: 13px; font-weight: 700; color: #fff; line-height: 1.2; white-space: nowrap; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-me-plate .cn { display: flex; align-items: center; gap: 4px; font-family: var(--cg-font-num); font-size: 13px; font-weight: 800; color: var(--cg-gold-bright); line-height: 1.2; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-me-plate .coin { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(#FFE9A8, #E8B84A 70%); box-shadow: 0 0 0 1px #8F6510; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-me-plate .tg {
+    display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #2C9A72; color: #fff; font-size: 10px; font-style: normal; font-weight: 800; margin-right: 4px; vertical-align: 1px; line-height: 1;
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-me-plate .tg.dz { background: #E65A43; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-dipai {
+    position: absolute; left: 62px; top: 8px; height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 999px; z-index: 6; pointer-events: none;
+    background: var(--cg-glass); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .18); font-size: 13px; font-weight: 700; color: var(--cg-gold-soft);
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-dipai[hidden] { display: none !important; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-dipai .cs { display: flex; gap: 3px; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-mc {
+    display: grid; place-items: center; width: 22px; height: 30px; border-radius: 4px; background: #FFFEF8; color: #1d2438; font-style: normal; font-size: 11px; line-height: 1; font-weight: 800; box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+  }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-mc b { font-size: 13px; font-family: var(--cg-font-num); }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .cg-mc.red { color: #D8392B; }
+  html[data-cg-ui="v2"]:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) .lobby-shell.table-active #tableView .qq-hud { background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+}
+

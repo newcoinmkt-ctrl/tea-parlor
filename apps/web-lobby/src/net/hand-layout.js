@@ -526,6 +526,35 @@ export function computeHandAvatarGutter(handArea, opts = {}) {
   return Math.max(minG, Math.min(maxG, need));
 }
 
+/**
+ * v2 landscape: DDZ hand as a fan (doudizhu-playing-v2: one far pivot, rotation = peek / R).
+ * Rotation is a CSS var per card; selection lift stays in CSS so tap / swipe-select are untouched.
+ */
+export function applyDdzFan(handArea, enabled) {
+  const cards = [...handArea.querySelectorAll(".playing-card")];
+  const on = !!enabled && cards.length > 1 && !handArea.classList.contains("hand-scroll");
+  handArea.classList.toggle("cg-fan", on);
+  if (!on) {
+    cards.forEach((c) => { c.style.removeProperty("--cg-rot"); c.style.removeProperty("--cg-tx"); });
+    if (enabled === false) handArea.style.removeProperty("overflow-y");
+    return;
+  }
+  // Design maths (doudizhu-playing-v2): every card pivots about ONE point R below the hand.
+  // Our cards are laid out flat, so cancel each card's own x offset (--cg-tx) and let the
+  // rotation about the far pivot put it back: x = R*sin(theta), drop = R*(1-cos(theta)).
+  const R = 1500 + (cards[0].offsetHeight || 105);
+  const first = cards[0];
+  const last = cards[cards.length - 1];
+  const cx = (first.offsetLeft + last.offsetLeft + (last.offsetWidth || 0)) / 2;
+  cards.forEach((c) => {
+    const d = c.offsetLeft + (c.offsetWidth || 0) / 2 - cx;
+    const th = Math.asin(Math.max(-0.9, Math.min(0.9, d / R)));
+    c.style.setProperty("--cg-rot", ((th * 180) / Math.PI).toFixed(3) + "deg");
+    c.style.setProperty("--cg-tx", (-d).toFixed(1) + "px");
+  });
+  handArea.style.setProperty("overflow", "visible", "important");
+}
+
 export function fitAllHands(root = document) {
   const handArea = root.querySelector("#handArea");
   if (handArea) {
@@ -558,6 +587,7 @@ export function fitAllHands(root = document) {
     }
     handArea.style.setProperty("overflow-x", "auto", "important");
     try { handArea.scrollLeft = 0; } catch (_) {}
+    applyDdzFan(handArea, v2land);
   }
 
   const mg = root.querySelector("#mgHand");
