@@ -18,6 +18,7 @@ export {
   identifyGuanDanHand,
   identifyFixedRanks,
   bestGuanDanHand,
+  selectGuanDanPlay,
   compareGuanDanHands,
   canSuppress,
   rankStrength,
@@ -55,6 +56,8 @@ export {
 export {
   GuanDanAIAction,
   makeGuanDanAIDecision,
+  suggestGuanDanPlay,
+  listCandidatePlays,
   suggestWildComposition,
   detectGuanDanCollusion,
 } from './ai-decision.js';

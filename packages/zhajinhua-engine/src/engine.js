@@ -883,8 +883,7 @@ export class ZajinhuaGameEngine {
           allIn: p.allIn,
           cards: p.cards,
           seat: i,
-        })),
-        { hasLeopardInGame: this.hasLeopardInGame() }
+        }))
       );
     } else {
       // 单人通吃：等价单主池

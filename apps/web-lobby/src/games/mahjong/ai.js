@@ -50,14 +50,15 @@ export function decideMahjongDiscard(snap, seat) {
   }
 
   // 暗杠
-  const an = findAnGangCandidates(hand);
+  const gangHand = snap.wallLeft > 0 ? hand.filter((tile) => tile.suit !== missing) : [];
+  const an = findAnGangCandidates(gangHand);
   if (an.length) {
     return { action: 'gang', type: 'an', tile: { suit: an[0].suit, rank: an[0].rank } };
   }
 
   // 补杠
   const pengs = (snap.melds[seat] || []).filter((m) => m.type === 'peng');
-  const bu = findBuGangCandidates(hand, pengs);
+  const bu = findBuGangCandidates(gangHand, pengs);
   if (bu.length) {
     return { action: 'gang', type: 'ming_bu', tile: { suit: bu[0].suit, rank: bu[0].rank } };
   }

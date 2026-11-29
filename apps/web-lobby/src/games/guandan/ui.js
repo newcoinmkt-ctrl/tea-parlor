@@ -6,8 +6,8 @@ import { createGuanDanTable, cardText, Phase, isWild } from './engine.js';
 import { fitAllHands } from '../../net/hand-layout.js';
 import { stripGuandanChrome } from '../../net/strip-gd-chrome.js';
 import { resolveTeaRules, gdLevelsFor } from '/vendor/common/tea-rules.js';
-import { bestGuanDanHand, canSuppress, isBombLike } from '/vendor/guandan-engine/index.js';
-import { gdHintList, gdNextHint, gdViewModel, gdCardFace } from '../../net/gd-p0.js?v=cgp0a';
+import { bestGuanDanHand, selectGuanDanPlay, listCandidatePlays, compareGuanDanHands } from '/vendor/guandan-engine/index.js';
+import { gdNextHint, gdViewModel, gdCardFace } from '../../net/gd-p0.js?v=cgp0a';
 
 let _instance = null;
 
@@ -36,6 +36,7 @@ export function createGuanDanUI(options = {}) {
   let turnLeft = 15;
   let roomLabel = '掼蛋';
   let selected = new Set();
+  let feedback = '';
   let settleReported = false;
   let prevFinish = null;
   let suitFilter = null;
@@ -73,6 +74,7 @@ export function createGuanDanUI(options = {}) {
   };
 
   const exitToLobby = (e) => {
+    if (root.dataset.game !== 'guandan') return;
     e?.preventDefault?.();
     e?.stopPropagation?.();
     stopAi();
@@ -85,11 +87,13 @@ export function createGuanDanUI(options = {}) {
   el.lobby?.addEventListener('click', exitToLobby);
   el.modal?.querySelector('#mgResultLobby')?.addEventListener('click', exitToLobby);
   el.again?.addEventListener('click', (e) => {
+    if (root.dataset.game !== 'guandan') return;
     e.preventDefault();
     hideResult();
     startNext();
   });
   el.modal?.querySelector('#mgResultAgain')?.addEventListener('click', (e) => {
+    if (root.dataset.game !== 'guandan') return;
     e.preventDefault();
     hideResult();
     startNext();
@@ -138,10 +142,10 @@ export function createGuanDanUI(options = {}) {
       bar.className = 'gd-toolbar';
       bar.innerHTML = `
         <div class="gd-suit-bar" data-gd-suits>
-          <button type="button" data-gd-suit="3">♠</button>
+          <button type="button" data-gd-suit="4">♠</button>
           <button type="button" data-gd-suit="2">♣</button>
-          <button type="button" data-gd-suit="0">♦</button>
-          <button type="button" data-gd-suit="1">♥</button>
+          <button type="button" data-gd-suit="1">♦</button>
+          <button type="button" data-gd-suit="3">♥</button>
         </div>
         <button type="button" class="gd-tool-restore" data-gd-restore>恢复</button>
         <button type="button" class="gd-tool-sort" data-gd-sort>一键理牌</button>
@@ -327,6 +331,7 @@ export function createGuanDanUI(options = {}) {
     online = true;
     settleReported = false;
     selected = new Set();
+    feedback = '';
     suitFilter = null;
     arrangeMode = 'raw';
     rawOrder = [];
@@ -346,6 +351,7 @@ export function createGuanDanUI(options = {}) {
     roomLabel = st.label || '掼蛋';
     settleReported = false;
     selected = new Set();
+    feedback = '';
     prevFinish = null;
     suitFilter = null;
     arrangeMode = 'raw';
@@ -377,7 +383,7 @@ export function createGuanDanUI(options = {}) {
       }
       return;
     }
-    if (!table) {
+    if (!table || table.snapshot(0).settlement.gameOver) {
       start();
       return;
     }
@@ -461,6 +467,7 @@ export function createGuanDanUI(options = {}) {
             if (cards.length) table.act(0, cards);
           }
           selected = new Set();
+          feedback = '';
           render();
           scheduleAi();
         }
@@ -476,7 +483,7 @@ export function createGuanDanUI(options = {}) {
   function cardFace(c, currentRank) {
     const t = cardText(c);
     const wild = isWild(c, currentRank);
-    const red = c.suit === 0 || c.suit === 2 || c.rank === 17;
+    const red = c.suit === 1 || c.suit === 3 || c.rank === 17;
     let rank = t;
     let suit = '';
     if (c.rank === 16) rank = 'JOK';
@@ -503,11 +510,11 @@ export function createGuanDanUI(options = {}) {
     ].filter(Boolean).join(' ');
     const title = `${cardText(c)}${face.wild ? ' · 逢人配' : ''}`;
     if (face.joker) {
-      return `<button type="button" class="${cls}" data-card-id="${c.id}" ${selectable ? '' : 'disabled'} title="${title}">
+      return `<button type="button" class="${cls}" data-card-id="${c.id}" ${selectable ? '' : 'disabled'} aria-pressed="${Boolean(selectedOn)}" title="${title}">
         <span class="gd-joker-mark">${face.bigJoker ? '大王' : '小王'}</span>
       </button>`;
     }
-    return `<button type="button" class="${cls}" data-card-id="${c.id}" ${selectable ? '' : 'disabled'} title="${title}">
+    return `<button type="button" class="${cls}" data-card-id="${c.id}" ${selectable ? '' : 'disabled'} aria-pressed="${Boolean(selectedOn)}" title="${title}">
       <span class="gd-rank">${face.rank}${face.wild ? '<i>★</i>' : ''}</span>
       <span class="gd-suit">${face.suit}</span>
     </button>`;
@@ -580,7 +587,10 @@ export function createGuanDanUI(options = {}) {
       b.classList.toggle('is-on', suitFilter === Number(b.getAttribute('data-gd-suit')));
     });
     const pill = root.querySelector('.gd-again-pill');
-    if (pill) pill.hidden = !settling;
+    if (pill) {
+      pill.hidden = !settling;
+      pill.textContent = snap.settlement?.gameOver ? '开始新一盘' : '再来一局';
+    }
     const bar = root.querySelector('.gd-toolbar');
     if (bar) bar.hidden = settling;
     bar?.querySelector('[data-gd-restore]')?.classList.toggle('is-on', arrangeMode === 'raw');
@@ -621,9 +631,16 @@ export function createGuanDanUI(options = {}) {
       }
     }
 
+    const hand = (snap.hands?.[0] || []).filter((card) => !card.hidden);
+    const chosen = hand.filter((card) => selected.has(card.id));
+    const returnable = new Set((snap.returnable || []).map((card) => card.id));
+    const previous = previousPlay(snap);
+    const parsed = snap.humanTurn && chosen.length
+      ? selectGuanDanPlay(chosen, snap.currentRank, previous)
+      : null;
     if (el.center) {
       if (settling) {
-        el.center.innerHTML = '';
+        el.center.innerHTML = `<div class="gd-center-tip">${snap.message}</div>`;
       } else if (snap.phase === Phase.TRIBUTE) {
         el.center.innerHTML = `<div class="gd-center-tip">${snap.message || '进贡'}</div>`;
       } else {
@@ -632,7 +649,6 @@ export function createGuanDanUI(options = {}) {
     }
 
     if (el.hand) {
-      const hand = (snap.hands[0] || []).filter((c) => !c.hidden);
       if (!rawOrder.length) rawOrder = hand.map((c) => c.id);
       const canSel = snap.humanTurn || snap.humanReturn;
       const groups = groupHand(hand, snap.currentRank);
@@ -643,7 +659,7 @@ export function createGuanDanUI(options = {}) {
         const dimCol = suitFilter != null && g.cards.every((c) => c.suit !== suitFilter && c.rank < 16);
         return `<div class="gd-col ${bomb ? 'is-bomb' : ''}">`
           + g.cards.map((c) => cardHtml(c, {
-            selectable: canSel,
+            selectable: canSel && (!snap.humanReturn || returnable.has(c.id)),
             selectedOn: selected.has(c.id),
             currentRank: snap.currentRank,
             dim: dimCol || (suitFilter != null && c.suit !== suitFilter && c.rank < 16),
@@ -653,20 +669,11 @@ export function createGuanDanUI(options = {}) {
       }).join('');
       el.hand.querySelectorAll('[data-card-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          if (!canSel) return;
-          const id = btn.getAttribute('data-card-id');
-          if (snap.humanReturn) {
-            if (online || !table) return;
-            const card = hand.find((c) => c.id === id);
-            const r = table.humanReturnTribute(card);
-            if (r.ok) {
-              selected = new Set();
-              render();
-              scheduleAi();
-            }
-            return;
-          }
+          if (btn.disabled) return;
+          const id = btn.dataset.cardId;
+          feedback = '';
           if (selected.has(id)) selected.delete(id);
+          else if (snap.humanReturn) selected = new Set([id]);
           else selected.add(id);
           render();
         });
@@ -675,62 +682,50 @@ export function createGuanDanUI(options = {}) {
 
     if (el.actions) {
       el.actions.innerHTML = '';
-      if (snap.phase === Phase.PLAY && snap.humanTurn) {
+      const act = (cards) => {
+        if (online) {
+          selected.clear();
+          feedback = '';
+          render();
+          Promise.resolve(cards ? opts.onPlay?.(cards.map((card) => card.id)) : opts.onPass?.())
+            .catch(() => {
+              feedback = '操作未提交，请重试';
+              render();
+            });
+          return;
+        }
+        if (!table?.act(0, cards).ok) return;
+        selected.clear();
+        feedback = '';
+        render();
+        scheduleAi();
+      };
+      if (snap.humanTurn) {
+        const guidance = parsed ? `已选${parsed.name}`
+          : chosen.length ? (snap.lastPlay ? '所选牌无法压过上家' : '所选牌型不合法')
+            : snap.lastPlay ? `跟牌 · ${snap.lastPlay.name}` : '自由出牌';
         el.actions.innerHTML = `
-          <button type="button" class="gd-act gd-act-pass" data-gd="pass">过</button>
-          <button type="button" class="gd-act gd-act-play" data-gd="play">出</button>
+          <span class="gd-action-feedback" role="status">${feedback || guidance}</span>
+          <button type="button" class="gd-act gd-act-pass" data-gd="pass" ${previous ? '' : 'disabled'}>不出</button>
+          <button type="button" class="gd-act gd-act-pass" data-gd="hint">提示</button>
+          <button type="button" class="gd-act gd-act-play" data-gd="play" ${parsed ? '' : 'disabled'}>出牌</button>
         `;
-        el.actions.querySelector('[data-gd="pass"]')?.addEventListener('click', () => {
-          if (online) {
-            selected = new Set();
-            Promise.resolve(opts.onPass?.()).catch((e) => {
-              if (el.status) el.status.textContent = e?.message || '不能过';
-            });
-            return;
-          }
-          const r = table.act(0, null);
-          if (!r.ok && el.status) el.status.textContent = r.reason === 'must_lead' ? '首出必须出' : '不能过';
-          selected = new Set();
+        el.actions.querySelector('[data-gd="pass"]').onclick = () => act(null);
+        el.actions.querySelector('[data-gd="play"]').onclick = () => act(chosen);
+        el.actions.querySelector('[data-gd="hint"]').onclick = hintNow;
+      } else if (!online && snap.humanReturn) {
+        const fallback = snap.returnable.every((card) => card.rank > 10);
+        el.actions.innerHTML = `
+          <span class="gd-action-feedback" role="status">${fallback ? '没有 10 或以下的牌，须还最小牌' : '请选择一张 10 或以下的牌'}</span>
+          <button type="button" class="gd-act gd-act-play" data-gd="return" ${chosen.length ? '' : 'disabled'}>确认还贡</button>
+        `;
+        el.actions.querySelector('[data-gd="return"]').onclick = () => {
+          if (!table.humanReturnTribute(chosen[0]?.id).ok) return;
+          selected.clear();
+          captureRawOrder();
           render();
           scheduleAi();
-        });
-        el.actions.querySelector('[data-gd="play"]')?.addEventListener('click', () => {
-          const hand = (snap.hands[0] || []).filter((c) => !c.hidden);
-          const cards = hand.filter((c) => selected.has(c.id));
-          if (online) {
-            const ids = cards.map((c) => c.id);
-            selected = new Set();
-            Promise.resolve(opts.onPlay?.(ids)).catch((e) => {
-              const map = {
-                invalid_hand: '牌型不合法',
-                cannot_beat: '压不住上家',
-                not_in_hand: '选牌有误',
-                must_lead: '请先出',
-              };
-              const msg = e?.message || '';
-              if (el.status) el.status.textContent = map[msg] || msg || '不能出';
-            });
-            return;
-          }
-          const r = table.act(0, cards);
-          if (!r.ok) {
-            const map = {
-              invalid_hand: '牌型不合法',
-              cannot_beat: '压不住上家',
-              not_in_hand: '选牌有误',
-              must_lead: '请先出',
-            };
-            if (el.status) el.status.textContent = map[r.reason] || r.reason || '不能出';
-            return;
-          }
-          selected = new Set();
-          render();
-          scheduleAi();
-        });
-      } else if (snap.phase === Phase.TRIBUTE && snap.humanReturn) {
-        el.actions.innerHTML = '<span class="gd-wait">点选 ≤10 的牌还贡</span>';
-      } else {
-        el.actions.innerHTML = '';
+        };
       }
     }
     if (el.settleRow) el.settleRow.hidden = !settling;
@@ -771,17 +766,41 @@ export function createGuanDanUI(options = {}) {
       }));
     } catch (_) { /* skin hook only */ }
   }
+  function previousPlay(snap) {
+    if (!snap.lastPlay || snap.lastPlay.seat === 0) return null;
+    return snap.lastPlay.comparison || bestGuanDanHand(snap.lastPlay.cards, snap.currentRank);
+  }
+
   function hintNow() {
     const snap = getSnap();
     if (!snap?.humanTurn) return false;
-    const hand = (snap.hands?.[0] || []).filter((c) => !c.hidden);
-    const lastCards = snap.lastPlay && snap.lastPlay.seat !== 0 ? snap.lastPlay.cards : null;
-    const list = gdHintList(hand, lastCards, snap.currentRank, { bestGuanDanHand, canSuppress, isBombLike });
-    const nx = gdNextHint(list, hintKey);
-    if (!nx) { if (el.status) el.status.textContent = '没有能压过的牌，请点不出'; return false; }
-    hintKey = nx.key;
-    selected = new Set(nx.ids);
+    const hand = (snap.hands?.[0] || []).filter((card) => !card.hidden);
+    const list = listCandidatePlays(hand, snap.currentRank, previousPlay(snap))
+      .sort((a, b) => compareGuanDanHands(a, b, snap.currentRank))
+      .map((result) => result.cards.map((card) => card.id));
+    const keys = new Set();
+    const unique = list.filter((ids) => {
+      const key = ids.slice().sort().join(',');
+      if (keys.has(key)) return false;
+      keys.add(key);
+      return true;
+    });
+    const next = gdNextHint(unique, hintKey);
+    if (!next) {
+      feedback = '没有能压过的牌，请点不出';
+      render();
+      return false;
+    }
+    hintKey = next.key;
+    selected = new Set(next.ids);
+    feedback = '已选可出的牌';
     render();
+    const first = el.hand.querySelector('[aria-pressed="true"]');
+    if (first) {
+      const tray = el.hand.getBoundingClientRect();
+      const rect = first.getBoundingClientRect();
+      if (rect.left < tray.left || rect.right > tray.right) el.hand.scrollLeft += rect.left - tray.left;
+    }
     return true;
   }
   const api = {

@@ -230,6 +230,17 @@ export function compareHands(a, b, hasLeopardInGame = false) {
   return 0;
 }
 
+function showdownScores(hands) {
+  const evaluated = hands.map(evalHand);
+  const special = evaluated.some((hand) => hand.is235)
+    && evaluated.some((hand) => hand.type === HandType.TRIPLE);
+  return evaluated.map((hand) => {
+    if (hand.is235) return -1;
+    if (special && hand.type === HandType.TRIPLE) return -2;
+    return hand.power;
+  });
+}
+
 // ─── 边池 ───
 
 export function buildSidePots(players) {
@@ -280,14 +291,9 @@ export function settleAllPots(players, hands) {
       pot.winners = pot.seats.slice();
       continue;
     }
-    const hasLeo = elig.some((i) => isLeopard(hands[i]));
-    let best = [elig[0]];
-    for (let k = 1; k < elig.length; k++) {
-      const i = elig[k];
-      const cmp = compareHands(hands[i], hands[best[0]], hasLeo);
-      if (cmp > 0) best = [i];
-      else if (cmp === 0) best.push(i);
-    }
+    const scores = showdownScores(elig.map((i) => hands[i]));
+    const high = Math.max(...scores);
+    const best = elig.filter((_, i) => scores[i] === high);
     pot.winners = best;
     const each = Math.floor(pot.amount / best.length);
     let rem = pot.amount - each * best.length;
@@ -341,20 +347,10 @@ export function getWinProbability(currentHand, activePlayerCount, seenCards = []
       oppHands.push([pool[idx++], pool[idx++], pool[idx++]]);
     }
     if (!ok) continue;
-    const all = [currentHand, ...oppHands];
-    const hasLeo = all.some(isLeopard);
-    let lose = false;
-    let tieAll = true;
-    for (const oh of oppHands) {
-      const cmp = compareHands(currentHand, oh, hasLeo);
-      if (cmp < 0) {
-        lose = true;
-        break;
-      }
-      if (cmp !== 0) tieAll = false;
-    }
-    if (lose) losses += 1;
-    else if (tieAll) ties += 1;
+    const [score, ...opponentScores] = showdownScores([currentHand, ...oppHands]);
+    const high = Math.max(...opponentScores);
+    if (score < high) losses += 1;
+    else if (score === high) ties += 1;
     else wins += 1;
   }
   const done = Math.max(1, wins + ties + losses);

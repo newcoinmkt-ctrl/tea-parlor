@@ -1604,11 +1604,12 @@
                 <button data-double="4" type="button" class="qq-btn qq-btn-gold" id="superDoubleBtn">超级加倍</button>
               </div>
               <div id="playControls" class="action-row qq-action-row play-controls-inline jj-play-bar" hidden data-jj-play="play9fin7c" aria-label="出牌操作">
+                <span id="ddzPlayFeedback" role="status"></span>
                 <div class="qq-action-btns jj-play-btns">
                   <button id="passButton" type="button" class="qq-btn qq-btn-pass jj-btn-gold muted-button">不出</button>
                   <span class="jj-play-clock" id="turnTimer" aria-live="polite" aria-label="出牌倒计时" hidden>20</span>
                   <button id="hintButton" type="button" class="qq-btn qq-btn-hint jj-btn-gold">提示</button>
-                  <button id="playButton" type="button" class="qq-btn qq-btn-play jj-btn-green">出牌</button>
+                  <button id="playButton" aria-describedby="ddzPlayFeedback" type="button" class="qq-btn qq-btn-play jj-btn-green">出牌</button>
                 </div>
               </div>
               <div id="settleControls" class="action-row qq-action-row qq-settle-row" hidden>
@@ -1940,6 +1941,7 @@
         </div>
 
         <footer class="mg-footer">
+          <p id="mjFeedback" class="mj-feedback" role="status" hidden></p>
           <div class="mj-dock" aria-label="本局资产">
             <span class="mj-dock-gold"><i class="gold-coin-icon" aria-hidden="true"></i><b id="mjGold">—</b></span>
           </div>

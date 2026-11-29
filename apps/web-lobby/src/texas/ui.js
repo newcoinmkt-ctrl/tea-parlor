@@ -565,17 +565,17 @@ export function createTexasUI(options = {}) {
   }
 
   function renderBetSlider(act, pub, host) {
-    const min = Math.max(0, Math.floor(act.min));
-    const max = Math.max(min, Math.floor(act.max));
-    const pot = Math.max(0, Math.floor(pub.pot || 0));
-    const current = Math.min(max, Math.max(min, pot > 0 ? Math.min(max, Math.max(min, pot)) : min));
+    const { min, max, step = 1 } = act;
+    const pot = Math.max(0, pub.pot || 0);
+    const round = (value) => Math.floor(value / step) * step;
+    const current = Math.min(max, Math.max(min, round(pot)));
     const label = '加注到';
     const panel = document.createElement('div');
     panel.className = 'bet-slider-panel bet-slider-compact';
     panel.innerHTML = `
       <div class="bet-slider-main">
         <span class="bet-slider-label">${label} <output>${current}</output></span>
-        <input type="range" min="${min}" max="${max}" step="1" value="${current}" aria-label="${label}金额" />
+        <input type="range" min="${min}" max="${max}" step="${step}" value="${current}" aria-label="${label}金额" />
         <button type="button" class="tx-btn-confirm" data-submit>加注到 <output class="tx-raise-echo">${current}</output></button>
       </div>
       <div class="bet-quick-row">
@@ -590,17 +590,16 @@ export function createTexasUI(options = {}) {
     const input = panel.querySelector('input');
     const outputs = panel.querySelectorAll('output');
     const setAmount = (value) => {
-      const next = Math.min(max, Math.max(min, Math.floor(value)));
+      const next = Math.min(max, Math.max(min, round(value)));
       input.value = String(next);
       outputs.forEach((node) => { node.textContent = String(next); });
     };
     // pot 快捷：加注/下注目标额 = max(min, pot*ratio)，raise 时用 toCall+pot*ratio 更合理
     const potTarget = (ratio) => {
       if (act.type === 'raise') {
-        const base = Math.max(0, Math.floor(pub.toCall || 0));
-        return Math.max(min, Math.min(max, base + Math.floor(pot * ratio)));
+        return (pub.toCall || 0) + round(pot * ratio);
       }
-      return Math.max(min, Math.min(max, Math.floor(pot * ratio) || min));
+      return round(pot * ratio);
     };
     input.addEventListener('input', () => setAmount(Number(input.value)));
     panel.querySelectorAll('[data-pot]').forEach((button) => {

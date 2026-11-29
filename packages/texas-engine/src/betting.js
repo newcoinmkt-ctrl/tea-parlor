@@ -190,6 +190,11 @@ export class TexasBettingEngine {
     return this.currentBet + this.lastRaiseSize;
   }
 
+  _canRaise(player) {
+    return this.canActPlayers().some((other) => other !== player)
+      && (!player.actedThisRound || this.toCallAmount(player) >= this.lastRaiseSize);
+  }
+
   // ── 开局 ──
 
   /**
@@ -439,12 +444,13 @@ export class TexasBettingEngine {
       raiseTo = this.minRaiseTo();
     }
 
-    if (raiseTo <= this.currentBet) {
+    if (!Number.isFinite(raiseTo) || raiseTo <= this.currentBet) {
       return { ok: false, reason: 'raise_too_small', minRaiseTo: this.minRaiseTo() };
     }
 
-    // 全下不足最小加注：转为 all-in（短码加注规则：可 all-in 但不重开完整加注额度——简化为允许并更新 currentBet）
+    if (!this._canRaise(p)) return { ok: false, reason: 'raise_not_reopened' };
     const need = raiseTo - p.betStreet;
+    if (need > p.chips) return { ok: false, reason: 'insufficient_chips' };
     if (need >= p.chips) {
       return this._allIn(p);
     }
@@ -477,6 +483,7 @@ export class TexasBettingEngine {
   _allIn(p) {
     if (p.chips <= 0) return { ok: false, reason: 'no_chips' };
     const goingTo = p.betStreet + p.chips;
+    if (goingTo > this.currentBet && !this._canRaise(p)) return { ok: false, reason: 'raise_not_reopened' };
     const paid = this._commit(p, p.chips);
     p.status = PlayerStatus.ALL_IN;
     p.actedThisRound = true;
@@ -487,9 +494,6 @@ export class TexasBettingEngine {
       if (raiseSize >= this.lastRaiseSize) {
         this.lastRaiseSize = raiseSize;
         this._resetActedFlags(p.id);
-      } else {
-        // 短码 all-in：抬高 currentBet，但不重置已行动玩家的义务（简化：仍重置未匹配者）
-        this._resetActedUnmatched();
       }
       this.currentBet = Math.max(this.currentBet, goingTo);
     }
@@ -534,20 +538,13 @@ export class TexasBettingEngine {
     }
   }
 
-  _resetActedUnmatched() {
-    for (const p of this.players) {
-      if (p.status === PlayerStatus.ACTIVE && p.betStreet < this.currentBet) {
-        p.actedThisRound = false;
-      }
-    }
-  }
-
   /**
    * 本街是否所有可行动者都已匹配注额并行动完毕
    */
   _streetClosed() {
     const actors = this.canActPlayers();
     if (actors.length === 0) return true;
+    if (actors.length === 1) return actors[0].betStreet >= this.currentBet;
     // 至少一人仍可行动且未匹配或未行动
     for (const p of actors) {
       if (p.betStreet < this.currentBet) return false;

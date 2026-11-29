@@ -410,6 +410,7 @@ export class GdTable {
     const seat = this.seatOf(uid);
     if (seat < 0) throw new Error('not_seated');
     const ids = Array.isArray(cardIds) ? cardIds : [];
+    if (!ids.length) throw new Error('invalid_hand');
     const cards = ids.map((id) => this.hands[seat].find((c) => String(c.id) === String(id))).filter(Boolean);
     if (cards.length !== ids.length) throw new Error('not_in_hand');
     const r = this._act(seat, cards);
@@ -479,12 +480,10 @@ export class GdTable {
       }
       used.add(c.id);
     }
-    const parsed = eng.hand.bestGuanDanHand(cards, this.currentRank);
-    if (!parsed) return { ok: false, reason: 'invalid_hand' };
-    if (this.lastPlay) {
-      if (!eng.hand.canSuppress(parsed, this.lastPlay.hand, this.currentRank)) {
-        return { ok: false, reason: 'cannot_beat' };
-      }
+    const parsed = eng.hand.selectGuanDanPlay(cards, this.currentRank, this.lastPlay?.hand);
+    if (!parsed) {
+      const legalType = eng.hand.identifyGuanDanHand(cards, this.currentRank).length > 0;
+      return { ok: false, reason: legalType ? 'cannot_beat' : 'invalid_hand' };
     }
 
     const idSet = new Set(cards.map((c) => c.id));
@@ -498,7 +497,7 @@ export class GdTable {
     if (this.hands[seat].length === 0) {
       this.finished.push(seat);
       this.message = `${this.names[seat]} · 第 ${this.finished.length} 名`;
-      const mate = eng.tribute.teammateOf(seat);
+      const mate = eng.tribute.teammateOf(this.finished[0]);
       if (this.finished.includes(mate) || this.finished.length >= 3) {
         this._completeRanking();
         return { ok: true, finished: true };
@@ -758,6 +757,10 @@ export class GdTable {
         seat: rot(this.lastPlay.seat, viewMe),
         name: this.lastPlay.hand?.name,
         type: this.lastPlay.hand?.type,
+        comparison: {
+          type: this.lastPlay.hand.type, primary: this.lastPlay.hand.primary,
+          length: this.lastPlay.hand.length, bombSize: this.lastPlay.hand.bombSize,
+        },
         cards: this.lastPlay.cards,
         text: (this.lastPlay.cards || []).map((c) => eng.card.cardText(c)).join(' '),
       }

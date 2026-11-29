@@ -327,6 +327,43 @@ test('mahjong engine playable smoke', async () => {
   assert.equal(s.phase, 'settle');
 });
 
+test('mahjong only offers kongs when a legal replacement draw is possible', async () => {
+  const { createMahjongTable, createTile } = await import('../src/games/mahjong/engine.js');
+  const table = createMahjongTable({ mode: 'xuezhan' });
+  table.deal({ dealer: 0 });
+  table.autoExchangeIfNeeded();
+  table.chooseDingque(0, 1);
+  table.state.hands[0] = [
+    ...Array.from({ length: 4 }, () => createTile(0, 3)),
+    ...Array.from({ length: 4 }, () => createTile(1, 4)),
+  ];
+  assert.deepEqual(table.snapshot().anGangCandidates.map(({ suit, rank }) => [suit, rank]), [[0, 3]]);
+  assert.equal(table.gangSelf(0, { tile: { suit: 1, rank: 4 } }).ok, false);
+  table.state.wall = [];
+  const before = table.snapshot();
+  assert.equal(before.canAnGang, false);
+  assert.equal(table.gangSelf(0).ok, false);
+  assert.deepEqual(table.snapshot(), before);
+});
+
+test('mahjong permits a final-wall pong but cannot kong the last discard', async () => {
+  const { createMahjongTable, createTile } = await import('../src/games/mahjong/engine.js');
+  const table = createMahjongTable({ mode: 'er' });
+  table.deal({ dealer: 1 });
+  const discard = createTile(0, 5);
+  table.state.hands[0] = Array.from({ length: 3 }, () => createTile(0, 5));
+  table.state.hands[1] = [discard];
+  table.state.wall = [];
+  assert.equal(table.discard(1, discard.id).call, true);
+  assert.equal(table.snapshot().callOptions.canHu, false);
+  assert.equal(table.snapshot().callOptions.canPeng, true);
+  assert.equal(table.snapshot().callOptions.canGang, false);
+  assert.equal(table.humanCall('gang').ok, false);
+  assert.equal(table.humanCall('unknown').ok, false);
+  assert.equal(table.humanCall('peng').ok, true);
+  assert.equal(table.snapshot().melds[0][0].type, 'peng');
+});
+
 test('mahjong four-player siren smoke', async () => {
   const { modeName, playerCountForMode, createMahjongTable } = await import('../src/games/mahjong/engine.js');
   assert.equal(playerCountForMode('siren'), 4);
@@ -515,4 +552,16 @@ test('doudizhu four variants configured', async () => {
   assert.match(html, /欢乐经典/);
   assert.match(html, /天地癞子/);
   assert.match(html, /data-ddz-variant="classic"/);
+});
+
+test('zhajinhua practice table resolves the 235 cycle per pot', async () => {
+  const { createCard, settleAllPots } = await import('../src/games/zhajinhua/engine.js');
+  const hands = [
+    [createCard(2, 0), createCard(3, 1), createCard(5, 2)],
+    [createCard(14, 0), createCard(14, 1), createCard(14, 2)],
+    [createCard(7, 0), createCard(7, 1), createCard(9, 2)],
+  ];
+  const result = settleAllPots([100, 130, 130].map((betTotal) => ({ betTotal })), hands);
+  assert.deepEqual(result.pots.map((pot) => pot.winners), [[2], [1]]);
+  assert.deepEqual(result.awards, [0, 60, 300]);
 });

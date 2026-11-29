@@ -63,3 +63,5 @@ export {
   calculateFinalMultipliers,
   buildMultiplierInputFromStates,
 } from './huanle-auction.js';
+
+export * from './trustee.js';

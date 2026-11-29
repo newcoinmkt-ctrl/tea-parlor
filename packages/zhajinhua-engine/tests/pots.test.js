@@ -220,3 +220,17 @@ test('settleAllPots: awards 之和等于 totalPot', () => {
     assert.equal(Object.values(r.deltas).reduce((a, b) => a + b, 0), 0);
   }
 });
+
+test('235, leopard and a third hand settle independent of seating order', () => {
+  const players = [
+    { id: '235', betTotal: 100, status: PlayerStatus.ALL_IN, cards: hand(2, 1, 3, 2, 5, 3) },
+    { id: 'triple', betTotal: 130, status: PlayerStatus.LOOKED, cards: AAA() },
+    { id: 'pair', betTotal: 130, status: PlayerStatus.LOOKED, cards: hand(7, 1, 7, 2, 9, 3) },
+  ];
+  for (let i = 0; i < players.length; i++) {
+    const order = [...players.slice(i), ...players.slice(0, i)];
+    const result = settleAllPots(order);
+    assert.deepEqual(result.pots.map((pot) => pot.winnerIds), [['pair'], ['triple']]);
+    assert.equal(Object.values(result.deltas).reduce((sum, delta) => sum + delta, 0), 0);
+  }
+});

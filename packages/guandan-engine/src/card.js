@@ -112,11 +112,7 @@ export function isWild(c, currentRank) {
   return Number(c.suit) === SUIT.HEART && Number(c.rank) === Number(currentRank);
 }
 
-/**
- * 牌点比较用的逻辑序（打级时级牌仅在炸弹/单张大小有特殊序；组顺子时 2 不参与）
- * 顺子链：A-K-Q-J-10-9-8-7-6-5-4-3，A 可作 1（仅 A2345）
- */
+/** 牌面自然顺序；组合中的 A 还可放在 2 前。 */
 export function straightChainRanks() {
-  // 不含 2 与王
-  return [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+  return [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 }

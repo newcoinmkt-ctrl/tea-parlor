@@ -1,3 +1,4 @@
+import { chooseTrusteeCards } from '/vendor/doudizhu-engine/trustee.js';
 /**
  * Tea Parlor H5 — JJ 经典三人叫分斗地主人机桌
  * 规则：docs/02-规则资料/平台玩法说明.md 及各玩法说明（斗地主见 JJ 文档；与引擎一致）
@@ -3405,7 +3406,7 @@ const RULES_PANELS = {
   ),
   texas: () => (
     '<p><b>人数 / 结构</b>：默认 3 人无限注（NL）· 每人 2 张底牌 + 5 张公共牌，7 选 5 比牌。</p>'
-    + '<p><b>流程</b>：盲注 → 翻前 → 翻牌 → 转牌 → 河牌 → 摊牌；可弃 / 跟 / 加 / 全下。</p>'
+    + '<p><b>流程</b>：盲注 → 翻前 → 翻牌 → 转牌 → 河牌 → 摊牌；可弃 / 跟 / 加 / 全下；短码全下不足完整加注时，已行动者暂不恢复加注权。</p>'
     + '<p><b>牌型（强→弱）</b>：皇家同花顺 › 同花顺 › 四条 › 葫芦 › 同花 › 顺子 › 三条 › 两对 › 一对 › 高牌。</p>'
     + '<p><b>边池</b>：All-in 按投入分层主池/边池，各自独立比牌分池。</p>'
     + '<p><b>金币 / 链游</b>：金币场用影子筹码；链游微盲 0.5/1、常规 1/2 等，带入 赛季积分。</p>'
@@ -3413,7 +3414,7 @@ const RULES_PANELS = {
   zhajinhua: () => (
     '<p><b>人数</b>：3 人 · 每人 3 张暗牌 · 比牌型大小。</p>'
     + '<p><b>牌型（强→弱）</b>：豹子 › 顺金 › 金花 › 顺子 › 对子 › 散牌。</p>'
-    + '<p><b>235 规则</b>：场上有豹子时，2·3·5 仅克豹子；无豹子时 235 为最小散牌。</p>'
+    + '<p><b>235 规则</b>：两人比牌时 235 仅克豹子。多人亮牌时各池独立判断，若同池既有 235 又有豹子，其余牌型优先。</p>'
     + '<p><b>操作</b>：闷牌 / 看牌（看后单注×2）/ 跟注加注 / 比牌（费用=当前单注×2）/ All-in。</p>'
     + '<p><b>边池</b>：筹码不足可 All-in，按投入拆主池与边池结算；仅剩 1 人存活则立即收池。</p>'
   ),
@@ -3427,9 +3428,9 @@ const RULES_PANELS = {
   guandan: () => (
     '<p><b>人数 / 牌副</b>：4 人 2v2 · 两副共 108 张 · 按级牌升级。</p>'
     + '<p><b>级牌 / 逢人配</b>：当前级牌点数高于 A、仅次于大小王；红心级牌为逢人配，可代除王外任意点。</p>'
-    + '<p><b>牌型</b>：单 / 对 / 三张 / 三带二 / 木板(≥3连对) / 钢板 / 顺子 / 同花顺 / 炸弹(4+) / 天王炸。</p>'
+    + '<p><b>牌型</b>：单 / 对 / 三张 / 三带二 / 三连对（恰好三对） / 钢板（恰好两组三张） / 五张顺子 / 同花顺 / 炸弹(4+) / 天王炸。</p>'
     + '<p><b>炸弹序</b>：天王炸 › 8+炸 › 7炸 › 6炸 › 同花顺 › 5炸 › 4炸 › 普通牌；同张数同花顺压普通炸。</p>'
-    + '<p><b>进贡</b>：双下双进贡、单下单进贡；进贡方共 2 大王可抗贡；收贡方还 ≤10 的牌。</p>'
+    + '<p><b>进贡</b>：双下双进贡、单下单进贡；进贡方共 2 大王可抗贡；收贡方还 10 点或以下的牌，若没有则还最小牌。</p>'
     + '<p><b>接风 / 升级</b>：出完后无人压则队友接风；双下升 3 级、1+3 升 2、1+4 升 1；打 A 须双下或 1+3 才过 A。</p>'
     + '<p><b>操作</b>：点选手牌 →「出牌」/「不出」/「提示」；金币场与链游测试区均可开局。</p>'
   ),
@@ -3437,7 +3438,7 @@ const RULES_PANELS = {
     '<p><b>人数</b>：2～7 名玩家 + 庄家 · 桌内可选人数 · 人人发牌。</p>'
     + '<p><b>点数</b>：2–10 按面值；J/Q/K=10；A=1 或 11（软点）。尽量接近 21 且不超过。</p>'
     + '<p><b>流程</b>：选人数 → 下注 → 全员各 2 张（庄家 1 明 1 暗）→ 依次行动 → 庄家亮牌补牌 → 比点。</p>'
-    + '<p><b>操作</b>：要牌 / 停牌 / 加倍 / 分牌 / 保险；其余座位 AI 自动要停。仅结算你的筹码。</p>'
+    + '<p><b>操作</b>：要牌 / 停牌 / 加倍 / 分牌 / 保险；其余座位 AI 自动要停。分牌逐手补牌，分 A 每手只补一张。分牌后的 21 按普通 21 计分。</p>'
     + '<p><b>庄家</b>：软/硬 17 均停牌（S17）；未满 17 必须要牌。</p>'
     + '<p><b>赔率</b>：普通赢 1:1；黑杰克赔 3:2；平局退注；爆牌立即负；保险赔 2:1。</p>'
   ),
@@ -4671,6 +4672,19 @@ function paintHandSelection() {
 }
 
 function updateHintFromSelection() {
+  deriveSelectionHint();
+  renderPlayFeedback();
+}
+
+function renderPlayFeedback() {
+  const node = document.getElementById('ddzPlayFeedback');
+  if (!node) return;
+  node.hidden = !canSelectHand() || trustee;
+  const text = hintText || '点选手牌，或点「提示」';
+  if (node.textContent !== text) node.textContent = text;
+}
+
+function deriveSelectionHint() {
   if (!selected.size) {
     hintText = '';
     return;
@@ -4687,7 +4701,7 @@ function updateHintFromSelection() {
     hintText = `已选：${typeLabel(parsed.type, parsed)} · 压不过上一手 · 可改选或「不出」`;
     return;
   }
-  hintText = `已选：${typeLabel(parsed.type, parsed)} ${cards.map(cardText).join(' ')} · 点「出牌」`;
+  hintText = `已选：${typeLabel(parsed.type, parsed)} · 点「出牌」`;
 }
 
 // ─── 账户 ───────────────────────────────────────────
@@ -5541,7 +5555,10 @@ function onDdzLocalTimeout() {
     if (myDouble) applyDouble(HUMAN, 1);
     else {
       const mustFollow = Boolean(myPlay && game.lastPlay && game.lastPlay.player !== HUMAN);
-      const act = timeoutAction({ phase: myBid ? 'bid' : 'play', hand: game.hands[HUMAN], mustFollow });
+      const act = timeoutAction({
+        phase: myBid ? 'bid' : 'play', hand: game.hands[HUMAN], mustFollow,
+        prevHand: prevFor(HUMAN), parseHand: parsePlayCards, canBeat: canBeatPlay,
+      });
       if (act?.kind === 'bid') applyBid(HUMAN, 0);
       else if (act?.kind === 'pass') applyPass(HUMAN);
       else if (act?.kind === 'play') applyPlay(HUMAN, act.cards, parsePlayCards(act.cards));
@@ -6424,9 +6441,7 @@ function applyPinusRoom(room, roomMeta, currency) {
       ? {
           player: room.lastPlay.player,
           cards: safeLastCards,
-          parsed: room.lastPlay.type
-            ? { type: room.lastPlay.type, cards: safeLastCards }
-            : null,
+          parsed: parseHand(safeLastCards),
         }
       : null,
     tableActs: tableActsFromOnlineRoom(room, prevTableActs),
@@ -6997,39 +7012,12 @@ function onPlay() {
   }
 
   const prev = prevFor(HUMAN);
-  let cards = game.hands[HUMAN].filter((c) => selected.has(String(c.id)) || selected.has(c.id));
+  const cards = game.hands[HUMAN].filter((c) => selected.has(String(c.id)) || selected.has(c.id));
 
-  // 未选牌：自动用提示；若压不住则引导「不出」
   if (!cards.length) {
-    if (game.online) {
-      pinusSync(async () => {
-        const net = getOnlineNet();
-        const h = await net.ddzHint();
-        if (h?.cards?.length) {
-          selected = new Set(h.cards.map((c) => String(c.id)));
-          return net.ddzPlay([...selected]);
-        }
-        if (game.lastPlay && game.lastPlay.player !== HUMAN) {
-          return net.ddzPass();
-        }
-        throw new Error('请选手牌后出牌');
-      });
-      return;
-    }
-    const hint = getPlayHint(game.hands[HUMAN], prev);
-    if (hint?.cards?.length) {
-      cards = hint.cards;
-      selected = new Set(cards.map((c) => String(c.id)));
-      paintHandSelection();
-    } else if (prev) {
-      hintText = '没有能压的牌，已为你点「不出」';
-      onPass(true);
-      return;
-    } else {
-      hintText = '请先点选手牌（或拖选），再点「出牌」；也可点「提示」';
-      renderGame();
-      return;
-    }
+    hintText = '先点选手牌，或点「提示」';
+    renderGame();
+    return;
   }
 
   // play9v3f: validate locally before online send (illegal A+10 must not look playable / silently fail)
@@ -7222,7 +7210,7 @@ function onToggleTrustee() {
     });
     return;
   }
-  if (trustee) scheduleAi();
+  scheduleAi();
 }
 
 function applyPlay(player, cards, parsed) {
@@ -7682,11 +7670,11 @@ function scheduleAi() {
   // 联网局：AI/托管在 Colyseus 服务端驱动，前端禁止纯客户端代打 (play9fin3b)
   if (game.online) return;
   if (game.phase === 'bid' && game.bidTurn === HUMAN) {
-    if (trustee) aiTimer = setTimeout(() => onBid(safeAiBid(HUMAN)), 320);
+    if (trustee) aiTimer = setTimeout(autoHuman, 320);
     return;
   }
   if (game.phase === 'double' && !game.doubleDecided[HUMAN]) {
-    if (trustee) aiTimer = setTimeout(() => onDouble(safeAiDouble(HUMAN)), 320);
+    if (trustee) aiTimer = setTimeout(autoHuman, 320);
     return;
   }
   if (game.phase === 'play' && game.currentPlayer === HUMAN) {
@@ -7793,22 +7781,21 @@ function aiPlaySeat(seat) {
 function autoHuman() {
   if (!game || game.phase === 'settle') return;
   if (game.phase === 'bid' && game.bidTurn === HUMAN) {
-    onBid(safeAiBid(HUMAN));
-    return;
-  }
-  if (game.phase === 'double' && !game.doubleDecided[HUMAN]) {
-    onDouble(safeAiDouble(HUMAN));
-    return;
-  }
-  if (game.phase === 'play' && game.currentPlayer === HUMAN) {
-    const prev = prevFor(HUMAN);
-    const hint = getPlayHint(game.hands[HUMAN], prev);
-    if (!hint?.cards?.length) {
-      if (prev) onPass(true);
-      return;
+    onBid(0);
+  } else if (game.phase === 'double' && !game.doubleDecided[HUMAN]) {
+    onDouble(1);
+  } else if (canSelectHand()) {
+    const previous = prevFor(HUMAN);
+    const cards = chooseTrusteeCards(game.hands[HUMAN], previous, (chosen, target) => {
+      const parsed = parsePlayCards(chosen);
+      return Boolean(parsed && canBeatPlay(target, parsed));
+    });
+    if (cards.length) {
+      selected = new Set(cards.map((card) => String(card.id)));
+      onPlay();
+    } else if (previous) {
+      onPass(true);
     }
-    selected = new Set(hint.cards.map((c) => String(c.id)));
-    onPlay();
   }
 }
 
@@ -7960,6 +7947,7 @@ function _renderGameBody() {
   pinP0ActionBar(nodes.bidControls);
   pinP0ActionBar(nodes.doubleControls);
   pinP0ActionBar(nodes.playControls);
+  renderPlayFeedback();
   const selfSlot = document.querySelector('#tableView .self-slot');
   const bottomBar = document.querySelector('#tableView .qq-bottom-bar');
   if (selfSlot) selfSlot.style.removeProperty('bottom');

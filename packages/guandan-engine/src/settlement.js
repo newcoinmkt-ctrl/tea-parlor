@@ -123,7 +123,7 @@ export function calculateLevelProgress(finishOrder, opts = {}) {
   let cleared = false;
 
   // 打 A 限制：仅双下或 1+3 过 A；1+4 不升级继续打 A
-  if (currentLevel === LEVEL_A) {
+  if (currentLevel === LEVEL_A && opts.winnerIsBanker !== false) {
     if (pattern === 'double_down' || pattern === 'one_three') {
       passedA = true;
       cleared = true;
@@ -225,7 +225,7 @@ export class GuanDanSettlement {
     const isBankerWin = winTeam === this.bankerTeam;
     const levelBefore = this.teamLevels[winTeam];
 
-    // 升级针对胜方；打 A 限制仅当胜方正在打 A（banker 且级为 A，或胜方级为 A）
+    // 胜队只有在本局实际打自己的 A 时才能过 A。
     const progress = calculateLevelProgress(finishOrder, {
       currentLevel: levelBefore,
       winnerIsBanker: isBankerWin,
@@ -248,9 +248,7 @@ export class GuanDanSettlement {
     this.teamLevels[winTeam] = cleared ? LEVEL_A : next;
 
     // 庄家：胜方继续打自己的级（常见规则：升级方下局为庄）
-    if (!progress.continueOnA || levelBefore !== LEVEL_A) {
-      this.bankerTeam = winTeam;
-    }
+    this.bankerTeam = winTeam;
 
     const record = {
       finishOrder: finishOrder.map(Number),

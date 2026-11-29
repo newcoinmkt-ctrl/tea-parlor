@@ -10,10 +10,10 @@ export function smallestSingle(hand = []) {
 }
 
 /** @returns {{kind:'bid',score:0}|{kind:'play',cards:object[]}|{kind:'pass'}|null} */
-export function timeoutAction({ phase, hand = [], mustFollow = false } = {}) {
+export function timeoutAction({ phase, hand = [], mustFollow = false, prevHand = null, parseHand, canBeat } = {}) {
   if (phase === 'bid') return { kind: 'bid', score: 0 };
   if (phase !== 'play') return null;
-  if (mustFollow) return { kind: 'pass' };
+  if (mustFollow) return (prevHand && autoLastCard({ hand, prevHand, parseHand, canBeat })) || { kind: 'pass' };
   const c = smallestSingle(hand);
   return c ? { kind: 'play', cards: [c] } : null;
 }

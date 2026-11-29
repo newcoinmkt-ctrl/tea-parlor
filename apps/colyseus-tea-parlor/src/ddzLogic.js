@@ -422,7 +422,9 @@ export class DdzTable {
       }
       if (eng.phase === engineMod.Phase.BID) {
         if (this.isWaitingHuman(eng.bidTurn)) return;
-        const score = aiMod.decideBid(eng.hands[eng.bidTurn], eng.currentBid);
+        const score = this.seats[eng.bidTurn]?.kind === 'human'
+          ? 0
+          : aiMod.decideBid(eng.hands[eng.bidTurn], eng.currentBid);
         eng.bid(eng.bidTurn, score);
         // Human-like: if think enabled, pause between AI bids too
         if (this.aiThinkMs > 0 && !this.isWaitingHuman(eng.bidTurn) && eng.phase === engineMod.Phase.BID) {
@@ -445,7 +447,13 @@ export class DdzTable {
         }
         const prev =
           eng.lastPlay && eng.lastPlay.player !== seat ? eng.lastPlay.hand : null;
-        const decision = aiMod.decidePlay({
+        const humanTrustee = this.seats[seat]?.kind === 'human';
+        const decision = humanTrustee
+          ? timeoutAction({
+            phase: 'play', hand: eng.hands[seat], mustFollow: Boolean(prev),
+            prevHand: prev, parseHand: rulesMod?.parseHand, canBeat: rulesMod?.canBeat,
+          })
+          : aiMod.decidePlay({
           hand: eng.hands[seat],
           prevHand: prev,
           isLandlord: eng.landlordIndex === seat,
@@ -700,7 +708,11 @@ export class DdzTable {
     const seat = this.turnSeat;
     if (!this.isWaitingHuman(seat)) return false;
     const mustFollow = st.phase === 'play' && st.lastPlay && st.lastPlay.player !== seat;
-    const act = timeoutAction({ phase: st.phase, hand: eng.hands[seat], mustFollow: !!mustFollow });
+    const act = timeoutAction({
+      phase: st.phase, hand: eng.hands[seat], mustFollow: Boolean(mustFollow),
+      prevHand: mustFollow ? eng.lastPlay.hand : null,
+      parseHand: rulesMod?.parseHand, canBeat: rulesMod?.canBeat,
+    });
     if (!act) return false;
     if (act.kind === 'bid') eng.bid(seat, 0);
     else if (act.kind === 'pass') eng.pass(seat);

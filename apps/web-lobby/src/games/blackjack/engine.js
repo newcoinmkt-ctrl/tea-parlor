@@ -242,7 +242,7 @@ export function createBlackjackTable(options = {}) {
     const dBj = isBlackjack(dealer);
 
     // 明牌 A 必须先买保险，再看暗牌是否 BJ（保险只在庄家 BJ 时才赢）
-    if (dealer[0].rank === 14) {
+    if (dealer[0].rank === 14 && insuranceCost() > 0 && chips >= insuranceCost()) {
       phase = 'insurance';
       lastMsg = '庄家明牌 A · 可买保险或跳过';
       return { ok: true, phase };
@@ -323,6 +323,13 @@ export function createBlackjackTable(options = {}) {
     if (s) {
       for (let i = activeHand + 1; i < s.hands.length; i++) {
         const h = s.hands[i];
+        if (h.fromSplit && h.cards.length === 1) {
+          h.cards.push(draw());
+          if (handValue(h.cards).total === 21) {
+            h.done = true;
+            h.stood = true;
+          }
+        }
         const hv = handValue(h.cards);
         if (!h.done && !h.stood && !hv.bust) {
           activeHand = i;
@@ -358,7 +365,7 @@ export function createBlackjackTable(options = {}) {
     if (phase !== 'insurance') return { ok: false, reason: 'no_insurance' };
     const humanHand = seats[0]?.hands[0];
     if (take && humanHand) {
-      const cost = Math.floor(humanHand.bet / 2);
+      const cost = insuranceCost();
       if (cost > chips) return { ok: false, reason: 'no_chips' };
       chips -= cost;
       insuranceBet = cost;
@@ -369,6 +376,10 @@ export function createBlackjackTable(options = {}) {
       lastMsg = '已跳过保险';
     }
     return resolveInsurance();
+  }
+
+  function insuranceCost() {
+    return Math.floor((seats[0]?.hands[0]?.bet || 0) / 2);
   }
 
   function resolveInsurance() {
@@ -477,13 +488,20 @@ export function createBlackjackTable(options = {}) {
     h.cards = [c1, draw()];
     h.fromSplit = true;
     const h2 = makeHand(h.bet);
-    h2.cards = [c2, draw()];
+    h2.cards = [c2];
     h2.fromSplit = true;
     s.hands.push(h2);
     activeHand = 0;
     if (c1.rank === 14) {
+      h2.cards.push(draw());
       s.hands.forEach((x) => { x.stood = true; x.done = true; });
       lastMsg = '分牌 A · 各一张后停牌';
+      advanceTurn();
+      return { ok: true };
+    }
+    if (handValue(h.cards).total === 21) {
+      h.done = true;
+      h.stood = true;
       advanceTurn();
       return { ok: true };
     }

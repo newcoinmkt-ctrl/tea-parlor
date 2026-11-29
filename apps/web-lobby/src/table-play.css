@@ -4600,3 +4600,64 @@ html body .lobby-shell.table-active #tableView #lastPlayFan .pc-rank.pc-rank--te
   pointer-events: none !important;
   transform: none !important;
 }
+
+#multiGameView[data-game="guandan"] .gd-action-feedback {
+  flex-basis: 100%;
+  color: #ffefc9;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+#texasTableView .tx-dealer[hidden] {
+  display: none !important;
+}
+
+#multiGameView[data-game="guandan"].gd-active .mg-footer {
+  bottom: 49% !important;
+  width: min(450px, calc(100% - 20px)) !important;
+}
+
+#multiGameView[data-game="guandan"].gd-active #mgActions {
+  gap: 6px !important;
+}
+
+#multiGameView[data-game="guandan"].gd-active #mgActions .gd-act {
+  flex: 0 0 auto !important;
+  min-width: clamp(66px, 20vw, 120px) !important;
+  min-height: 44px !important;
+}
+
+#multiGameView[data-game="guandan"] #mgActions .gd-act:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+@media (max-width: 720px) {
+  #multiGameView[data-game="guandan"].gd-active .mg-footer {
+    bottom: 45% !important;
+  }
+}
+
+#tableView #ddzPlayFeedback:not([hidden]),
+#multiGameView[data-game="mahjong"] .mj-feedback:not([hidden]):not(:empty) {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 18px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(82vw, 360px);
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #142432e8;
+  color: #fff1d4;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: center;
+  pointer-events: none;
+}
+#multiGameView[data-game="mahjong"] #mgActions button:disabled {
+  opacity: .5;
+  cursor: default;
+}

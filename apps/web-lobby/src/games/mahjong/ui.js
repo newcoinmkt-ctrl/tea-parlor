@@ -3,6 +3,7 @@
  */
 import {
   createMahjongTable,
+  chooseMissingSuit,
   tileName,
   modeName,
   suitLabel,
@@ -40,6 +41,7 @@ export function createMahjongUI(options = {}) {
   let roomLabel = '麻将';
   let settleReported = false;
   let moveCount = 0;
+  let feedback = '';
   /** play9mj1: turn countdown (JJ compass center) */
   let turnSeconds = 15;
   let turnTimer = null;
@@ -69,6 +71,7 @@ export function createMahjongUI(options = {}) {
     center: root.querySelector('#mgCenter'),
     hand: root.querySelector('#mgHand'),
     melds: root.querySelector('#mgMelds'),
+    feedback: root.querySelector('#mjFeedback'),
     actions: root.querySelector('#mgActions'),
     settleRow: root.querySelector('#mgSettleRow'),
     again: root.querySelector('#mgAgainBtn'),
@@ -90,6 +93,7 @@ export function createMahjongUI(options = {}) {
   };
 
   const exitToLobby = (e) => {
+    if (root.dataset.game !== 'mahjong') return;
     e?.preventDefault?.();
     e?.stopPropagation?.();
     stopAi();
@@ -102,22 +106,26 @@ export function createMahjongUI(options = {}) {
   el.lobby?.addEventListener('click', exitToLobby);
   el.modalLobby?.addEventListener('click', exitToLobby);
   document.getElementById('mjJjRulesBtn')?.addEventListener('click', (e) => {
+    if (root.dataset.game !== 'mahjong') return;
     e.preventDefault();
     e.stopPropagation();
-    if (el.status) el.status.textContent = '推倒胡 · 点选手牌再点弃 / 再点已选牌直接打出';
+    if (el.status) el.status.textContent = '推倒胡 · 点选手牌，再点「打出」确认';
   });
   el.again?.addEventListener('click', (e) => {
+    if (root.dataset.game !== 'mahjong') return;
     e.preventDefault();
     hideResult();
     start();
   });
   el.modalAgain?.addEventListener('click', (e) => {
+    if (root.dataset.game !== 'mahjong') return;
     e.preventDefault();
     hideResult();
     start();
   });
   el.modal?.querySelectorAll('[data-mg-result-dismiss]').forEach((n) => {
     n.addEventListener('click', (e) => {
+      if (root.dataset.game !== 'mahjong') return;
       e.preventDefault();
       hideResult();
     });
@@ -133,6 +141,7 @@ export function createMahjongUI(options = {}) {
     root.hidden = false;
     root.removeAttribute('hidden');
     root.dataset.game = 'mahjong';
+    el.feedback.hidden = false;
     root.classList.remove('zjh-active', 'gd-active', 'is-hu-settle', 'gd-4p', 'gd-yard', 'gd-settling', 'riichi-active');
     root.classList.toggle('mj-2p', playerCount === 2);
     root.classList.toggle('mj-4p', playerCount === 4);
@@ -244,6 +253,7 @@ export function createMahjongUI(options = {}) {
     root.classList.remove('zjh-active', 'gd-active', 'mj-2p', 'mj-4p', 'riichi-active');
     delete root.dataset.mjVariant;
     delete root.dataset.game;
+    el.feedback.hidden = true;
     root.style.zIndex = '';
     root.style.pointerEvents = 'none';
     root.style.display = 'none';
@@ -323,139 +333,24 @@ export function createMahjongUI(options = {}) {
     return `<div class="${cls}" data-face="${n}" aria-label="${n}点"><div class="mj-die-face">${dots}</div></div>`;
   }
 
-  /**
-   * 开局仪式：掷骰定庄 → 分轮发牌动画 → 进入对局
-   * @returns {Promise<number>} dealer seat
-   */
   async function runOpeningCeremony({ playerCount, names }) {
+    const d1 = 1 + Math.floor(Math.random() * 6);
+    const d2 = 1 + Math.floor(Math.random() * 6);
+    const dealer = (d1 + d2 - 1) % playerCount;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return dealer;
+
     opening = true;
     root.classList.add('mj-opening');
     const layer = ensureOpenLayer();
     layer.hidden = false;
-    layer.removeAttribute('hidden');
     layer.classList.add('is-active');
-
-    // ── 1) 掷骰 ──
-    if (el.status) el.status.textContent = '掷骰定庄…';
     layer.innerHTML =
-      `<div class="mj-open-panel">`
-      + `<p class="mj-open-title">掷骰定庄</p>`
-      + `<div class="mj-open-dice" id="mjOpenDice">`
-      + `<div class="mj-die mj-die-spin" data-face="?"><div class="mj-die-face"><i class="mj-die-dot d5"></i></div></div>`
-      + `<div class="mj-die mj-die-spin" data-face="?"><div class="mj-die-face"><i class="mj-die-dot d5"></i></div></div>`
-      + `</div>`
-      + `<p class="mj-open-tip" id="mjOpenTip">摇骰中…</p>`
-      + `</div>`;
+      `<div class="mj-open-panel"><p class="mj-open-title">${names[dealer]}坐庄</p>`
+      + `<div class="mj-open-dice">${diceFaceHtml(d1, true)}${diceFaceHtml(d2, true)}</div></div>`;
 
-    // 滚动点动画
-    const diceBox = layer.querySelector('#mjOpenDice');
-    for (let i = 0; i < 8; i++) {
-      await waitMs(70);
-      if (!opening) return 0;
-      const a = 1 + Math.floor(Math.random() * 6);
-      const b = 1 + Math.floor(Math.random() * 6);
-      if (diceBox) diceBox.innerHTML = diceFaceHtml(a) + diceFaceHtml(b);
-    }
-
-    const d1 = 1 + Math.floor(Math.random() * 6);
-    const d2 = 1 + Math.floor(Math.random() * 6);
-    const sum = d1 + d2;
-    // 从自家（0）起顺时针数 sum 点定庄
-    const dealer = (sum - 1) % playerCount;
-    if (diceBox) {
-      diceBox.innerHTML = `${diceFaceHtml(d1, true)}${diceFaceHtml(d2, true)}`;
-    }
-    const dealerName = names[dealer] || `座位${dealer}`;
-    const tip = layer.querySelector('#mjOpenTip');
-    if (tip) {
-      tip.innerHTML =
-        `骰点 <b>${d1}</b> + <b>${d2}</b> = <b>${sum}</b>`
-        + `<br/><span class="mj-open-dealer">庄家 · ${dealerName}${dealer === 0 ? '（我）' : ''}</span>`;
-    }
-    if (el.status) el.status.textContent = `庄家：${dealerName}`;
-    // 高亮庄家座位
-    el.seats.forEach((s, i) => {
-      s.panel?.classList.toggle('is-dealer', i === dealer && i < playerCount);
-    });
-    await waitMs(380);
-    if (!opening) return dealer;
-
-    // ── 2) 发牌动画（三轮×4 + 一轮×1，从庄家起）──
-    if (el.status) el.status.textContent = '发牌中…';
-    const batches = [4, 4, 4, 1];
-    const seatOrder = Array.from({ length: playerCount }, (_, i) => (dealer + i) % playerCount);
-    const handCounts = Array.from({ length: playerCount }, () => 0);
-
-    layer.innerHTML =
-      `<div class="mj-open-panel mj-open-deal">`
-      + `<p class="mj-open-title">发牌</p>`
-      + `<p class="mj-open-tip">从庄家起 · 每次 4 张 · 共 13 张</p>`
-      + `<div class="mj-open-deal-grid" id="mjOpenDealGrid"></div>`
-      + `<div class="mj-open-fly" id="mjOpenFly" aria-hidden="true"></div>`
-      + `</div>`;
-
-    const grid = layer.querySelector('#mjOpenDealGrid');
-    const fly = layer.querySelector('#mjOpenFly');
-
-    function renderDealGrid(activeSeat, flashN) {
-      if (!grid) return;
-      grid.innerHTML = seatOrder.map((seat) => {
-        const isMe = seat === 0;
-        const label = isMe ? '我' : (names[seat] || `座${seat}`);
-        const n = handCounts[seat];
-        const backs = Array.from({ length: n }, (_, k) => {
-          const flash = seat === activeSeat && k >= n - flashN ? ' is-new' : '';
-          return `<span class="mj-tile-back${flash}"></span>`;
-        }).join('');
-        return (
-          `<div class="mj-open-seat-hand${seat === activeSeat ? ' is-active' : ''}${seat === dealer ? ' is-dealer' : ''}" data-seat="${seat}">`
-          + `<span class="mj-open-seat-label">${seat === dealer ? '庄·' : ''}${label} <em>${n}</em></span>`
-          + `<div class="mj-open-backs">${backs}</div>`
-          + `</div>`
-        );
-      }).join('');
-    }
-
-    renderDealGrid(-1, 0);
-
-    for (let bi = 0; bi < batches.length; bi++) {
-      const n = batches[bi];
-      for (const seat of seatOrder) {
-        if (!opening) return dealer;
-        // 飞牌动画
-        if (fly) {
-          fly.innerHTML = Array.from({ length: Math.min(n, 4) }, () => '<span class="mj-tile-back mj-fly-tile"></span>').join('');
-          fly.className = `mj-open-fly fly-to-${seat} is-flying`;
-        }
-        await waitMs(160);
-        handCounts[seat] += n;
-        renderDealGrid(seat, n);
-        if (fly) {
-          fly.classList.remove('is-flying');
-          fly.innerHTML = '';
-        }
-        // 更新座位张数角标
-        const sc = el.seats[seat];
-        if (sc?.count) {
-          sc.count.hidden = false;
-          sc.count.removeAttribute('hidden');
-          sc.count.textContent = `${handCounts[seat]}张`;
-        }
-        if (el.status) {
-          const who = seat === 0 ? '我' : (names[seat] || `座${seat}`);
-          el.status.textContent = `发牌 · ${who} +${n}（${handCounts[seat]}/13）`;
-        }
-        await waitMs(90);
-      }
-      await waitMs(120);
-    }
-
-    if (layer.querySelector('.mj-open-tip')) {
-      layer.querySelector('.mj-open-tip').textContent = '发牌完成 · 理牌中…';
-    }
-    if (el.status) el.status.textContent = '理牌…';
-    await waitMs(220);
-    hideOpenLayer();
+    const seq = openSeq;
+    await waitMs(700);
+    if (seq === openSeq) hideOpenLayer();
     return dealer;
   }
 
@@ -704,6 +599,8 @@ export function createMahjongUI(options = {}) {
     fullTrustee = false; // restore path sets again after tryRestoreSession
     selected = null;
     moveCount = 0;
+    feedback = '开局发牌';
+    el.feedback.textContent = feedback;
     stopAi();
     clearOpenTimers();
     hideOpenLayer();
@@ -753,7 +650,7 @@ export function createMahjongUI(options = {}) {
       el.actions.innerHTML = '';
     }
     if (el.settleRow) el.settleRow.hidden = true;
-    if (el.title) el.title.textContent = roomLabel;
+    if (el.title) el.title.textContent = `${roomLabel} · 人机练习`;
     if (el.sub) el.sub.textContent = `${modeName(stake.mode || 'xuezhan')} · 底分 ${stake.stake || 100}`;
     if (el.status) el.status.textContent = '掷骰定庄…';
     el.seats.forEach((s, i) => {
@@ -1034,6 +931,7 @@ export function createMahjongUI(options = {}) {
       }
       moveCount += 1;
       selected = null;
+      feedback = '';
       render();
       scheduleAi();
     }, 380 + Math.random() * 280);
@@ -1073,7 +971,7 @@ export function createMahjongUI(options = {}) {
   function render() {
     if (!table || opening) return;
     const snap = table.snapshot();
-    if (el.title) el.title.textContent = roomLabel;
+    if (el.title) el.title.textContent = `${roomLabel} · 人机练习`;
     if (el.sub) {
       const scoreHint = snap.isSichuan
         ? ` · 积分 ${snap.scores?.[0] >= 0 ? '+' : ''}${snap.scores?.[0] ?? 0}`
@@ -1106,21 +1004,15 @@ export function createMahjongUI(options = {}) {
           el.status.textContent = `${snap.names[snap.winner]} 胡牌！`;
         }
       } else if (snap.phase === 'exchange') {
-        const n = (snap.exchangeSelected || []).length;
-        el.status.textContent = `换三张：点选 3 张同花色（已选 ${n}/3）`;
+        el.status.textContent = '换三张';
       } else if (snap.phase === 'dingque') {
-        el.status.textContent = '定缺：选择不要的一门（万/条/筒）';
+        el.status.textContent = '定缺';
       } else if (snap.phase === 'call') {
-        el.status.textContent = '可碰/杠/胡，或点过';
-      } else if (snap.current === 0) {
-        el.status.textContent = snap.canHuSelf
-          ? '可自摸胡，或点选一张打出'
-          : '点选一张麻将打出（可双击）';
+        el.status.textContent = '轮到你应牌';
       } else {
-        el.status.textContent = `等待 ${snap.names[snap.current]}…`;
+        el.status.textContent = snap.current === 0 ? '轮到你打牌' : `等待 ${snap.names[snap.current]}`;
       }
     }
-
     for (let i = 0; i < 4; i++) {
       const s = el.seats[i];
       if (!s.panel || i >= snap.playerCount) continue;
@@ -1172,9 +1064,6 @@ export function createMahjongUI(options = {}) {
     if (el.center) {
       const all = snap.discards || [];
       const total = all.length;
-      let phaseTip = snap.modeName;
-      if (snap.phase === 'exchange') phaseTip = '换三张';
-      else if (snap.phase === 'dingque') phaseTip = '定缺';
       const nSeats = snap.playerCount || 4;
       // 按座位分区：谁打的一目了然
       const bySeat = Array.from({ length: nSeats }, () => []);
@@ -1222,54 +1111,20 @@ export function createMahjongUI(options = {}) {
     }
 
     if (el.hand) {
-      const hand = snap.hands[0] || [];
-      const exSel = new Set(snap.exchangeSelected || []);
-      const canDiscard = snap.current === 0 && snap.phase === 'discard';
-      const canExchange = snap.phase === 'exchange';
-      const canClick = canDiscard || canExchange;
-      const drawnId = canDiscard && hand.length ? hand[hand.length - 1]?.id : null;
-      el.hand.innerHTML = hand
-        .map((c) => {
-          const name = tileName(c);
-          const sc = tileSuitClass(c);
-          const isSel = canExchange ? exSel.has(c.id) : selected === c.id;
-          const miss = snap.missingSuits?.[0];
-          const isQue = miss != null && miss >= 0 && miss <= 2 && c.suit === miss;
-          const isDrawn = canDiscard && drawnId && c.id === drawnId && hand.length % 3 === 2;
-          return (
-            `<button type="button" class="mg-hand-tile mj-tile ${sc} ${isSel ? 'selected' : ''}${isQue ? ' mj-que' : ''}${isDrawn ? ' is-drawn' : ''}" `
-            + `data-tile-id="${c.id}" ${canClick ? '' : 'disabled'} title="${name}${isQue ? '（缺）' : ''}">${tileFaceHtml(c)}</button>`
-          );
-        })
-        .join('');
-      el.hand.querySelectorAll('[data-tile-id]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          if (!canClick) return;
-          const id = btn.getAttribute('data-tile-id');
-          if (canExchange) {
-            const r = table.toggleExchangeTile(id);
-            if (!r.ok && r.reason === 'same_suit') {
-              if (el.status) el.status.textContent = '换三张须同花色 3 张';
-            } else if (!r.ok && r.reason === 'max_3') {
-              if (el.status) el.status.textContent = '最多选 3 张，可点已选牌取消';
-            }
-            render();
-            return;
-          }
-          // play9mj1: re-tap selected tile → discard (JJ playable)
-          if (canDiscard && selected === id) {
-            onDiscard();
-            return;
-          }
-          selected = id;
-          render();
-        });
-        btn.addEventListener('dblclick', () => {
-          if (!canDiscard) return;
-          selected = btn.getAttribute('data-tile-id');
-          onDiscard();
-        });
-      });
+      const hand = snap.hands[0];
+      const drawn = snap.current === 0 && snap.phase === 'discard'
+        ? hand.find((tile) => tile.id === snap.drawn)
+        : null;
+      const tiles = drawn ? [...hand.filter((tile) => tile !== drawn), drawn] : hand;
+      const canClick = snap.phase === 'exchange' || (snap.current === 0 && snap.phase === 'discard');
+      el.hand.innerHTML = tiles.map((tile) => {
+        const name = tileName(tile);
+        const isQue = tile.suit === snap.missingSuits[0];
+        return (
+          `<button type="button" class="mg-hand-tile mj-tile ${tileSuitClass(tile)}${isQue ? ' mj-que' : ''}${tile === drawn ? ' mj-drawn' : ''}" `
+          + `data-tile-id="${tile.id}" ${canClick ? '' : 'disabled'} aria-pressed="false" aria-label="${name}${tile === drawn ? '，新摸' : ''}" title="${name}">${tileFaceHtml(tile)}</button>`
+        );
+      }).join('');
     }
 
     if (el.actions) {
@@ -1283,14 +1138,11 @@ export function createMahjongUI(options = {}) {
         const n = (snap.exchangeSelected || []).length;
         el.actions.innerHTML =
           `<button type="button" class="qq-btn qq-btn-gold" data-mj-act="confirm-ex" ${n === 3 ? '' : 'disabled'}>确认换三张</button>`
-          + '<button type="button" class="qq-btn qq-btn-blue" data-mj-act="auto-ex">智能推荐</button>';
+          + '<button type="button" class="qq-btn qq-btn-blue" data-mj-act="auto-ex">推荐选牌</button>';
         el.actions.querySelector('[data-mj-act="confirm-ex"]')?.addEventListener('click', () => {
           const r = table.confirmExchange();
-          if (!r.ok) {
-            if (el.status) el.status.textContent = `无法换牌（${r.reason || ''}）`;
-            return;
-          }
-          render();
+          if (!r.ok) return showFeedback('请选择三张同花色的牌');
+          finishAction();
         });
         el.actions.querySelector('[data-mj-act="auto-ex"]')?.addEventListener('click', () => {
           const hand = snap.hands[0] || [];
@@ -1298,23 +1150,22 @@ export function createMahjongUI(options = {}) {
           for (const id of cur) table.toggleExchangeTile(id);
           const set = suggestExchangeTiles(hand);
           for (const t of set) table.toggleExchangeTile(t.id);
-          render();
+          feedback = '';
+          renderSelection(table.snapshot());
         });
       } else if (snap.phase === 'dingque') {
         el.actions.hidden = false;
         if (el.settleRow) el.settleRow.hidden = true;
-        el.actions.innerHTML =
-          '<button type="button" class="qq-btn qq-btn-gold" data-mj-dq="0">定缺 · 万</button>'
-          + '<button type="button" class="qq-btn qq-btn-gold" data-mj-dq="1">定缺 · 条</button>'
-          + '<button type="button" class="qq-btn qq-btn-gold" data-mj-dq="2">定缺 · 筒</button>'
-          + '<button type="button" class="qq-btn qq-btn-blue" data-mj-dq="-1">智能定缺</button>';
+        const recommended = chooseMissingSuit(snap.hands[0]);
+        el.actions.innerHTML = [0, 1, 2].map((suit) =>
+          `<button type="button" class="qq-btn ${suit === recommended ? 'qq-btn-gold' : 'qq-btn-blue'}" data-mj-dq="${suit}">`
+          + `${suitLabel(suit)}${suit === recommended ? ' · 推荐' : ''}</button>`
+        ).join('');
         el.actions.querySelectorAll('[data-mj-dq]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const suit = Number(btn.getAttribute('data-mj-dq'));
-            table.chooseDingque(0, suit);
-            selected = null;
-            render();
-            scheduleAi();
+            if (!table.chooseDingque(0, suit).ok) return;
+            finishAction();
           });
         });
       } else if (snap.phase === 'call' && snap.callOptions) {
@@ -1329,48 +1180,34 @@ export function createMahjongUI(options = {}) {
           + '<button type="button" class="qq-btn qq-btn-blue mj-btn-qi" data-mj-act="pass">过</button>';
         el.actions.querySelectorAll('[data-mj-act]').forEach((btn) => {
           btn.addEventListener('click', () => {
-            table.humanCall(btn.getAttribute('data-mj-act'));
-            selected = null;
-            moveCount += 1;
-            render();
-            scheduleAi();
+            const r = table.humanCall(btn.dataset.mjAct);
+            if (!r.ok) return showFeedback('当前无法执行这个操作');
+            finishAction();
           });
         });
       } else if (snap.current === 0 && snap.phase === 'discard') {
         el.actions.hidden = false;
         if (el.settleRow) el.settleRow.hidden = true;
+        const gangButtons = (type, label, candidates) => candidates.map((tile) =>
+          `<button type="button" class="qq-btn qq-btn-gold" data-mj-act="${type === 'an' ? 'an-gang' : 'bu-gang'}" data-mj-gang="${type}" data-suit="${tile.suit}" data-rank="${tile.rank}">`
+          + `${label}${candidates.length > 1 ? ' ' + tileName(tile) : ''}</button>`
+        ).join('');
         el.actions.innerHTML =
-          (snap.canHuSelf ? '<button type="button" class="qq-btn qq-btn-gold mj-btn-hu" data-mj-act="hu-self">胡</button>' : '')
-          + (snap.canAnGang ? '<button type="button" class="qq-btn qq-btn-gold mj-btn-side" data-mj-act="an-gang">暗杠</button>' : '')
-          + (snap.canBuGang ? '<button type="button" class="qq-btn qq-btn-gold mj-btn-side" data-mj-act="bu-gang">补杠</button>' : '')
-          + '<button type="button" class="qq-btn qq-btn-blue mj-btn-qi" data-mj-act="discard">弃</button>';
+          (snap.canHuSelf ? '<button type="button" class="qq-btn qq-btn-gold mj-btn-hu" data-mj-act="hu-self">自摸</button>' : '')
+          + gangButtons('an', '暗杠', snap.anGangCandidates)
+          + gangButtons('ming_bu', '补杠', snap.buGangCandidates)
+          + `<button type="button" class="qq-btn qq-btn-gold" data-mj-act="discard" ${selected ? '' : 'disabled'}>打出</button>`;
         el.actions.querySelector('[data-mj-act="discard"]')?.addEventListener('click', onDiscard);
         el.actions.querySelector('[data-mj-act="hu-self"]')?.addEventListener('click', () => {
-          const r = table.huSelf(0);
-          if (!r.ok) {
-            if (el.status) el.status.textContent = '当前不能自摸';
-            return;
-          }
-          render();
-          scheduleAi();
+          if (!table.huSelf(0).ok) return showFeedback('当前不能自摸');
+          finishAction();
         });
-        el.actions.querySelector('[data-mj-act="an-gang"]')?.addEventListener('click', () => {
-          const r = table.gangSelf(0, { type: 'an' });
-          if (!r.ok) {
-            if (el.status) el.status.textContent = '无法暗杠';
-            return;
-          }
-          render();
-          scheduleAi();
-        });
-        el.actions.querySelector('[data-mj-act="bu-gang"]')?.addEventListener('click', () => {
-          const r = table.gangSelf(0, { type: 'ming_bu' });
-          if (!r.ok) {
-            if (el.status) el.status.textContent = '无法补杠';
-            return;
-          }
-          render();
-          scheduleAi();
+        el.actions.querySelectorAll('[data-mj-gang]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tile = { suit: Number(btn.dataset.suit), rank: Number(btn.dataset.rank) };
+            if (!table.gangSelf(0, { type: btn.dataset.mjGang, tile }).ok) return showFeedback('当前无法杠牌');
+            finishAction();
+          });
         });
       } else {
         el.actions.hidden = true;
@@ -1378,6 +1215,7 @@ export function createMahjongUI(options = {}) {
         if (el.settleRow) el.settleRow.hidden = true;
       }
     }
+    renderSelection(snap);
   }
 
   function renderWalls(left, playerCount) {
@@ -1402,24 +1240,75 @@ export function createMahjongUI(options = {}) {
     if (countEl) countEl.textContent = String(n);
   }
 
-  function onDiscard() {
-    if (!selected) {
-      if (el.status) el.status.textContent = '请先点选一张牌';
-      return;
+  function renderFeedback(snap) {
+    let guidance = '等待对手出牌';
+    if (snap.phase === 'exchange') {
+      guidance = `选三张同花色的牌（${snap.exchangeSelected.length}/3）`;
+    } else if (snap.phase === 'dingque') {
+      guidance = '选一门作为缺门，胡牌前必须打完这一门';
+    } else if (snap.phase === 'call') {
+      const last = snap.lastDiscard;
+      guidance = last ? `${snap.names[last.player]}打出${last.name}，请选择应牌或过` : '请选择应牌或过';
+    } else if (snap.phase === 'discard' && snap.current === 0) {
+      const tile = snap.hands[0].find((card) => card.id === selected);
+      guidance = tile ? `已选${tileName(tile)}，点「打出」确认` : '点选一张手牌';
+      const missing = suitLabel(snap.missingSuits[0]);
+      if (missing) guidance = `缺${missing} · ${guidance}`;
     }
-    const r = table.discard(0, selected);
-    if (!r.ok) {
-      if (el.status) {
-        el.status.textContent = r.reason === 'must_discard_dingque'
-          ? '定缺未打完：请先打缺门牌'
-          : `无法打出（${r.reason || '错误'}）`;
-      }
-      return;
+    const message = snap.phase === 'settle' ? '' : feedback || guidance;
+    if (el.feedback.textContent !== message) el.feedback.textContent = message;
+  }
+
+  function showFeedback(message) {
+    feedback = message;
+    el.feedback.textContent = message;
+  }
+
+  function renderSelection(snap) {
+    const ids = snap.phase === 'exchange' ? snap.exchangeSelected : [selected];
+    el.hand.querySelectorAll('[data-tile-id]').forEach((btn) => {
+      const isSelected = ids.includes(btn.dataset.tileId);
+      btn.classList.toggle('selected', isSelected);
+      btn.setAttribute('aria-pressed', String(isSelected));
+    });
+    const discard = el.actions.querySelector('[data-mj-act="discard"]');
+    if (discard) discard.disabled = !selected;
+    const confirm = el.actions.querySelector('[data-mj-act="confirm-ex"]');
+    if (confirm) confirm.disabled = snap.exchangeSelected.length !== 3;
+    renderFeedback(snap);
+  }
+
+  el.hand.addEventListener('click', (event) => {
+    const tile = event.target.closest('[data-tile-id]');
+    if (root.dataset.game !== 'mahjong' || !table || opening || !tile || tile.disabled) return;
+    const snap = table.snapshot();
+    const id = tile.dataset.tileId;
+    feedback = '';
+    if (snap.phase === 'exchange') {
+      const result = table.toggleExchangeTile(id);
+      if (result.reason === 'same_suit') feedback = '换三张须同花色，可点已选牌取消';
+      if (result.reason === 'max_3') feedback = '最多选三张，可点已选牌取消';
+    } else if (snap.phase === 'discard' && snap.current === 0) {
+      selected = selected === id ? null : id;
     }
+    renderSelection(table.snapshot());
+  });
+
+  function finishAction() {
     selected = null;
+    feedback = '';
     moveCount += 1;
     render();
     scheduleAi();
+  }
+
+  function onDiscard() {
+    if (!selected) return;
+    const result = table.discard(0, selected);
+    if (!result.ok) {
+      return showFeedback(result.reason === 'must_discard_dingque' ? '请先打完缺门花色' : '这张牌暂时无法打出');
+    }
+    finishAction();
   }
 
   function showSettle(snap) {

@@ -7,9 +7,7 @@
  */
 
 import {
-  isJoker,
   isWild,
-  straightChainRanks,
   cardText,
 } from './card.js';
 
@@ -21,8 +19,8 @@ export const HandType = Object.freeze({
   PAIR: 2,
   TRIPLE: 3,
   TRIPLE_PAIR: 4,       // 三带二
-  CONSEC_PAIRS: 5,      // 木板/板凳：≥3 连对
-  CONSEC_TRIPLES: 6,    // 钢板：≥2 连续三张
+  CONSEC_PAIRS: 5,      // 木板/板凳：恰好三连对
+  CONSEC_TRIPLES: 6,    // 钢板：恰好两个连续三张
   STRAIGHT: 7,          // 五张顺
   STRAIGHT_FLUSH: 8,    // 同花顺（也是特殊炸弹）
   BOMB: 9,              // 4+ 同点炸弹
@@ -124,6 +122,13 @@ export function bombTier(hand) {
   return 0;
 }
 
+function primaryStrength(hand, currentRank) {
+  if ([HandType.STRAIGHT, HandType.STRAIGHT_FLUSH, HandType.CONSEC_PAIRS, HandType.CONSEC_TRIPLES].includes(hand.type)) {
+    return hand.primary;
+  }
+  return rankStrength(hand.primary, currentRank);
+}
+
 /**
  * 综合牌力（识别排序 / 调试）
  * @param {number} type
@@ -135,7 +140,7 @@ export function bombTier(hand) {
 export function handPower(type, primary, length = 0, bombSize = 0, currentRank = 2) {
   const probe = { type, primary, length, bombSize };
   const tier = bombTier(probe);
-  const rs = rankStrength(primary, currentRank);
+  const rs = primaryStrength(probe, currentRank);
   if (tier > 0) {
     // 炸弹链：tier 主序，再比点数
     return tier * 1_000_000 + rs;
@@ -169,11 +174,9 @@ export function canSuppress(handA, handB, currentRank) {
   if (tierA > 0 && tierB > 0) {
     if (tierA !== tierB) return tierA > tierB;
 
-    // 同层：比主点数（级牌序）
+    // 同层按对应牌型的主点比较
     // 例：同花顺 vs 同花顺；4 炸 vs 4 炸；8 炸 vs 9 炸已在 tier 区分
-    const ra = rankStrength(handA.primary, currentRank);
-    const rb = rankStrength(handB.primary, currentRank);
-    return ra > rb;
+    return primaryStrength(handA, currentRank) > primaryStrength(handB, currentRank);
   }
 
   // ── 双方普通牌型 ──
@@ -185,9 +188,7 @@ export function canSuppress(handA, handB, currentRank) {
   if (lenA !== lenB) return false;
 
   // 三连对 / 钢板：length 已是节数；顺子均为 5
-  const ra = rankStrength(handA.primary, currentRank);
-  const rb = rankStrength(handB.primary, currentRank);
-  return ra > rb;
+  return primaryStrength(handA, currentRank) > primaryStrength(handB, currentRank);
 }
 
 /**
@@ -242,36 +243,18 @@ export function identifyFixedRanks(ranks, cards, opts = {}) {
   const R = (type, primary, extra = {}) =>
     result(type, primary, cards, { ...extra, currentRank: cr });
 
-  const jokers = ranks.filter((r) => r === 16 || r === 17);
-  const normals = ranks.filter((r) => r !== 16 && r !== 17);
-
-  // 天王炸
-  if (n === 4 && jokers.length === 4) {
+  if (n === 4 && ranks.filter((r) => r === 16).length === 2 && ranks.filter((r) => r === 17).length === 2) {
     return [R(HandType.JOKER_BOMB, 17, { pattern: [17, 17, 16, 16], bombSize: 4 })];
-  }
-
-  // 纯王单张（小王/大王可作单出；双王不成对，仅天王炸）
-  if (jokers.length === n && n === 1) {
-    return [R(HandType.SINGLE, ranks[0], { pattern: ranks.slice() })];
-  }
-
-  // 仅普通牌
-  if (jokers.length && jokers.length !== n) {
-    // 王不能进顺子/连对等，只能单独或天王炸
-    if (n === 1) {
-      return [R(HandType.SINGLE, ranks[0], { pattern: ranks.slice() })];
-    }
-    return [];
   }
 
   /** @type {Map<number, number>} */
   const cnt = new Map();
-  for (const r of normals) cnt.set(r, (cnt.get(r) || 0) + 1);
+  for (const r of ranks) cnt.set(r, (cnt.get(r) || 0) + 1);
   const entries = [...cnt.entries()].sort((a, b) => a[0] - b[0]);
   const distinct = entries.map((e) => e[0]);
 
   // 炸弹：同一点数 4+
-  if (entries.length === 1 && entries[0][1] >= 4) {
+  if (entries.length === 1 && entries[0][0] <= 14 && entries[0][1] >= 4) {
     const r = entries[0][0];
     const sz = entries[0][1];
     return [R(HandType.BOMB, r, {
@@ -287,13 +270,13 @@ export function identifyFixedRanks(ranks, cards, opts = {}) {
     const c = entries[0][1];
     if (c === 1) return [R(HandType.SINGLE, r, { pattern: [r] })];
     if (c === 2) return [R(HandType.PAIR, r, { pattern: [r, r] })];
-    if (c === 3) return [R(HandType.TRIPLE, r, { pattern: [r, r, r] })];
+    if (c === 3 && r <= 14) return [R(HandType.TRIPLE, r, { pattern: [r, r, r] })];
   }
 
   // 三带二
   if (n === 5 && entries.length === 2) {
     const [a, b] = entries[0][1] === 3 ? [entries[0], entries[1]] : [entries[1], entries[0]];
-    if (a[1] === 3 && b[1] === 2) {
+    if (a[0] <= 14 && a[1] === 3 && b[1] === 2) {
       return [R(HandType.TRIPLE_PAIR, a[0], {
         pattern: [a[0], a[0], a[0], b[0], b[0]],
         length: 5,
@@ -301,52 +284,21 @@ export function identifyFixedRanks(ranks, cards, opts = {}) {
     }
   }
 
-  // 连对：≥3 对，每点恰好 2，连续且不含 2
-  if (entries.every((e) => e[1] === 2) && entries.length >= 3) {
-    if (isConsecutive(distinct) && !distinct.includes(2)) {
-      const hi = distinct[distinct.length - 1];
-      return [R(HandType.CONSEC_PAIRS, hi, {
-        pattern: expandPairs(distinct, 2),
-        length: distinct.length,
-      })];
-    }
+  // 序列中的级牌按原点数；A 可以在最前作为 1。
+  const seq = sequenceRanks(distinct);
+  if (!seq) return [];
+  const hi = seq.at(-1);
+  if (entries.length === 3 && entries.every((e) => e[1] === 2)) {
+    return [R(HandType.CONSEC_PAIRS, hi, { pattern: expandPairs(seq, 2), length: 3 })];
+  }
+  if (entries.length === 2 && entries.every((e) => e[1] === 3)) {
+    return [R(HandType.CONSEC_TRIPLES, hi, { pattern: expandPairs(seq, 3), length: 2 })];
   }
 
-  // 钢板：≥2 个连续三张
-  if (entries.every((e) => e[1] === 3) && entries.length >= 2) {
-    if (isConsecutive(distinct) && !distinct.includes(2)) {
-      const hi = distinct[distinct.length - 1];
-      return [R(HandType.CONSEC_TRIPLES, hi, {
-        pattern: expandPairs(distinct, 3),
-        length: distinct.length,
-      })];
-    }
-  }
-
-  // 顺子 / 同花顺：恰好 5 张，各点 1，连续
-  if (n === 5 && entries.length === 5 && entries.every((e) => e[1] === 1)) {
-    const seq = isStraightFive(distinct);
-    if (seq) {
-      const hi = seq[seq.length - 1] === 5 && seq[0] === 14 ? 5 : seq[seq.length - 1];
-      // 同花？
-      const suits = cards.filter((c) => !isJoker(c)).map((c) => c.suit);
-      const flush = suits.length === 5 && suits.every((s) => s === suits[0]);
-      // 若百搭已代入，flush 需看真实牌+指定花色 —— 由上层传入
-      const isFlush = opts.flushSuit != null
-        ? opts.flushSuit > 0
-        : flush;
-      if (isFlush) {
-        return [R(HandType.STRAIGHT_FLUSH, hi, {
-          pattern: seq.slice(),
-          length: 5,
-          bombSize: 5,
-        })];
-      }
-      return [R(HandType.STRAIGHT, hi, {
-        pattern: seq.slice(),
-        length: 5,
-      })];
-    }
+  if (n === 5 && entries.length === 5) {
+    const naturalFlush = cards.every((c) => c.suit === cards[0].suit);
+    const isFlush = opts.flushSuit == null ? naturalFlush : opts.flushSuit > 0;
+    return [R(isFlush ? HandType.STRAIGHT_FLUSH : HandType.STRAIGHT, hi, { pattern: seq })];
   }
 
   return [];
@@ -360,36 +312,13 @@ function expandPairs(distinct, mult) {
   return out;
 }
 
-function isConsecutive(sortedAsc) {
-  if (sortedAsc.includes(2)) return false; // 2 不进连对/钢板
-  for (let i = 1; i < sortedAsc.length; i++) {
-    if (sortedAsc[i] !== sortedAsc[i - 1] + 1) return false;
+function sequenceRanks(ascending) {
+  if (!ascending.length || ascending.at(-1) > 14) return null;
+  if (ascending.every((rank, i) => rank === ascending[0] + i)) return ascending;
+  if (ascending.at(-1) === 14 && ascending.slice(0, -1).every((rank, i) => rank === i + 2)) {
+    return [14, ...ascending.slice(0, -1)];
   }
-  return true;
-}
-
-/**
- * 五张顺：返回点数序列（A2345 中 A 记 14 在前或 5 高）
- * @param {number[]} distinctAsc
- * @returns {number[]|null}
- */
-function isStraightFive(distinctAsc) {
-  if (distinctAsc.length !== 5) return null;
-  if (distinctAsc.includes(2) && !(distinctAsc.includes(14) && distinctAsc.includes(3))) {
-    // 含 2 仅可能 A2345
-  }
-  // A2345
-  const set = new Set(distinctAsc);
-  if (set.has(14) && set.has(2) && set.has(3) && set.has(4) && set.has(5)) {
-    return [14, 2, 3, 4, 5];
-  }
-  // 不能含 2
-  if (distinctAsc.includes(2)) return null;
-  const sorted = distinctAsc.slice().sort((a, b) => a - b);
-  for (let i = 1; i < 5; i++) {
-    if (sorted[i] !== sorted[i - 1] + 1) return null;
-  }
-  return sorted;
+  return null;
 }
 
 // ─── 逢人配穷举 ───
@@ -410,15 +339,9 @@ export function identifyGuanDanHand(cards, currentRank) {
   const fixedCards = cards.filter((c) => !isWild(c, currentRank));
   const wildCount = wildCards.length;
 
-  if (wildCount > 2) {
-    // 理论上最多 2 张红心级牌（两副）
-    // 仍尝试当作普通级牌（不百搭）识别
-  }
-
-  // 无逢人配（或超过 2 张按非百搭）
-  if (wildCount === 0) {
-    const ranks = cards.map((c) => c.rank);
-    return sortResults(identifyFixedRanks(ranks, cards, { currentRank }));
+  // 红心级牌单出时按原点数；两副牌最多两张逢人配。
+  if (cards.length === 1 || wildCount === 0 || wildCount > 2) {
+    return identifyFixedRanks(cards.map((c) => c.rank), cards, { currentRank });
   }
 
   // 将逢人配当普通红心级牌（非百搭）也可尝试
@@ -427,33 +350,16 @@ export function identifyGuanDanHand(cards, currentRank) {
   const results = [...asNormal];
 
   if (wildCount >= 1 && wildCount <= 2) {
-    const assignments = enumerateWildAssignments(fixedCards, wildCount, currentRank);
+    const assignments = enumerateWildAssignments(fixedCards, wildCount);
     for (const asg of assignments) {
       const ranks = [
         ...fixedCards.map((c) => c.rank),
         ...asg.ranks,
       ];
-      // 同花顺：若指定了 flushSuit，需检查固定牌花色兼容
-      let flushSuit = asg.flushSuit;
-      if (flushSuit != null) {
-        for (const c of fixedCards) {
-          if (isJoker(c)) {
-            flushSuit = null;
-            break;
-          }
-          if (c.suit !== flushSuit) {
-            flushSuit = -1; // 矛盾
-            break;
-          }
-        }
-        if (flushSuit === -1) continue;
-      }
-      const found = identifyFixedRanks(ranks, cards, { flushSuit, currentRank });
+      const found = identifyFixedRanks(ranks, cards, { flushSuit: asg.flushSuit, currentRank });
       for (const f of found) {
         f.usesWild = true;
         f.wildAs = asg.wildAs;
-        // 重算 power（同花顺可能新识别）
-        f.power = handPower(f.type, f.primary, f.length, f.bombSize, currentRank);
         results.push(f);
       }
     }
@@ -484,86 +390,19 @@ function dedupeResults(arr) {
  *
  * @param {Card[]} fixedCards
  * @param {number} wildCount 1|2
- * @param {number} currentRank
  */
-function enumerateWildAssignments(fixedCards, wildCount, currentRank) {
-  /** @type {Array<{ ranks: number[], wildAs: Record<number, number>, flushSuit?: number|null }>} */
+function enumerateWildAssignments(fixedCards, wildCount) {
+  const suits = fixedCards.map((card) => card.suit);
+  const flushSuit = suits[0] > 0 && suits.every((suit) => suit === suits[0]) ? suits[0] : 0;
   const out = [];
-  const candidates = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
-
-  if (wildCount === 1) {
-    for (const r of candidates) {
-      out.push({ ranks: [r], wildAs: { 0: r }, flushSuit: null });
-    }
-    // 同花顺专用：若固定牌同花，百搭跟花
-    const suits = fixedCards.filter((c) => !isJoker(c)).map((c) => c.suit);
-    if (suits.length && suits.every((s) => s === suits[0])) {
-      const s0 = suits[0];
-      for (const r of candidates) {
-        out.push({ ranks: [r], wildAs: { 0: r }, flushSuit: s0 });
-      }
-    } else {
-      // 固定牌多种花色：对每个可能花色也试（用于 4 张同花+1 百搭）
-      const suitSet = [...new Set(suits)];
-      if (suitSet.length === 1) {
-        /* already handled */
-      } else {
-        // 多数花色
-        const sc = new Map();
-        for (const s of suits) sc.set(s, (sc.get(s) || 0) + 1);
-        for (const [s, n] of sc) {
-          if (n >= fixedCards.length - 0) {
-            for (const r of candidates) {
-              out.push({ ranks: [r], wildAs: { 0: r }, flushSuit: s });
-            }
-          }
-        }
-      }
-    }
-  } else if (wildCount === 2) {
-    for (const r1 of candidates) {
-      for (const r2 of candidates) {
-        out.push({
-          ranks: [r1, r2],
-          wildAs: { 0: r1, 1: r2 },
-          flushSuit: null,
-        });
-      }
-    }
-    const suits = fixedCards.filter((c) => !isJoker(c)).map((c) => c.suit);
-    if (suits.length === 0 || suits.every((s) => s === suits[0])) {
-      const s0 = suits[0] || 3; // 默认可红心
-      // 仅当固定牌为空或全同花
-      if (suits.length === 0 || suits.every((s) => s === suits[0])) {
-        for (const r1 of candidates) {
-          for (const r2 of candidates) {
-            out.push({
-              ranks: [r1, r2],
-              wildAs: { 0: r1, 1: r2 },
-              flushSuit: suits[0] || s0,
-            });
-          }
-        }
-      }
-    } else {
-      const sc = new Map();
-      for (const s of suits) sc.set(s, (sc.get(s) || 0) + 1);
-      for (const [s, n] of sc) {
-        if (n >= fixedCards.filter((c) => !isJoker(c)).length - 0) {
-          for (const r1 of candidates) {
-            for (const r2 of candidates) {
-              out.push({
-                ranks: [r1, r2],
-                wildAs: { 0: r1, 1: r2 },
-                flushSuit: s,
-              });
-            }
-          }
-        }
-      }
+  for (let first = 2; first <= 14; first++) {
+    for (let second = 2; second <= (wildCount === 1 ? 2 : 14); second++) {
+      const ranks = wildCount === 1 ? [first] : [first, second];
+      const wildAs = Object.fromEntries(ranks.entries());
+      out.push({ ranks, wildAs, flushSuit: 0 });
+      if (flushSuit && ranks.length + fixedCards.length === 5) out.push({ ranks, wildAs, flushSuit });
     }
   }
-
   return out;
 }
 
@@ -576,6 +415,14 @@ function enumerateWildAssignments(fixedCards, wildCount, currentRank) {
 export function bestGuanDanHand(cards, currentRank) {
   const all = identifyGuanDanHand(cards, currentRank);
   return all[0] || null;
+}
+
+/** Use the strongest legal lead, or the smallest interpretation that beats the previous play. */
+export function selectGuanDanPlay(cards, currentRank, previous = null) {
+  const choices = identifyGuanDanHand(cards, currentRank);
+  if (!previous) return choices[0] || null;
+  return choices.filter((choice) => canSuppress(choice, previous, currentRank))
+    .sort((a, b) => compareGuanDanHands(a, b, currentRank))[0] || null;
 }
 
 /**

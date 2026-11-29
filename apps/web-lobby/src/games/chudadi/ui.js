@@ -55,6 +55,7 @@ export function createChudadiUI(options = {}) {
   };
 
   const exitToLobby = (e) => {
+    if (root.dataset.game !== 'chudadi') return;
     e?.preventDefault?.();
     e?.stopPropagation?.();
     stopAi();
@@ -66,17 +67,20 @@ export function createChudadiUI(options = {}) {
   el.lobby?.addEventListener('click', exitToLobby);
   el.modalLobby?.addEventListener('click', exitToLobby);
   el.again?.addEventListener('click', (e) => {
+    if (root.dataset.game !== 'chudadi') return;
     e.preventDefault();
     hideResult();
     start();
   });
   el.modalAgain?.addEventListener('click', (e) => {
+    if (root.dataset.game !== 'chudadi') return;
     e.preventDefault();
     hideResult();
     start();
   });
   el.modal?.querySelectorAll('[data-mg-result-dismiss]').forEach((n) => {
     n.addEventListener('click', (e) => {
+      if (root.dataset.game !== 'chudadi') return;
       e.preventDefault();
       hideResult();
     });

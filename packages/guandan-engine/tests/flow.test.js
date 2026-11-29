@@ -72,6 +72,7 @@ describe('进贡状态机', () => {
     assert.equal(snap.anti, true);
     assert.equal(snap.phase, TributePhase.GAME_START);
     assert.equal(snap.tributes.length, 0);
+    assert.equal(snap.leadSeat, 0);
   });
 
   it('单进贡执行 + 还贡', () => {
@@ -95,17 +96,24 @@ describe('进贡状态机', () => {
     assert.equal(snap.tributes[0].to, 0);
     assert.equal(snap.tributes[0].card.rank, 14); // 进 A
 
-    // 头游还一张 ≤10
-    const ret = sm.returnTribute(0, C(3));
-    // C(3) 新 id 可能对不上 — 用 hands 里真实牌
-    if (!ret.ok) {
-      const real = sm.hands[0].find((c) => c.rank <= 10);
-      const r2 = sm.returnTribute(0, real);
-      assert.equal(r2.ok, true);
-      assert.equal(r2.snapshot.phase, TributePhase.GAME_START);
-    } else {
-      assert.equal(ret.snapshot.phase, TributePhase.GAME_START);
-    }
+    assert.equal(snap.leadSeat, 2);
+    assert.equal(sm.returnTribute(0, C(3)).ok, false);
+    const ret = sm.returnTribute(0, hands[0][0].id);
+    assert.equal(ret.ok, true);
+    assert.equal(ret.snapshot.phase, TributePhase.GAME_START);
+  });
+
+  it('双贡较大的牌给头游，其贡牌者先出；无小牌可还时还最小牌', () => {
+    const sm = new TributeStateMachine({
+      finishOrder: [0, 2, 1, 3],
+      hands: { 0: [C(11), C(13)], 1: [C(14)], 2: [C(4)], 3: [C(12)] },
+    });
+    const snap = sm.start();
+    assert.deepEqual(snap.pairs, [{ from: 1, to: 0 }, { from: 3, to: 2 }]);
+    assert.equal(snap.leadSeat, 1);
+    assert.equal(sm.returnTribute(0, sm.hands[0].find((c) => c.rank === 13).id).ok, false);
+    assert.equal(sm.autoReturn(0).snapshot.returns[0].card.rank, 11);
+    assert.equal(sm.autoReturn(2).snapshot.phase, TributePhase.GAME_START);
   });
 
   it('进贡不选逢人配', () => {
@@ -156,6 +164,13 @@ describe('接风与升级', () => {
     g.settleHand([0, 2, 1, 3]);
     assert.equal(g.clearedTeam, 0);
     assert.equal(g.snapshot().gameOver, true);
+  });
+
+  it('已到 A 的队伍赢回出牌级别后才可冲关', () => {
+    const g = new GuanDanSettlement({ team0Level: 14, team1Level: 8, bankerTeam: 1 });
+    assert.equal(g.settleHand([0, 2, 1, 3]).cleared, false);
+    assert.equal(g.currentRank(), 14);
+    assert.equal(g.settleHand([0, 1, 2, 3]).cleared, true);
   });
 });
 
