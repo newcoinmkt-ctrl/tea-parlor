@@ -49,8 +49,6 @@ export function resolveTributeKind(finishOrder) {
     return { kind: TributeKind.NONE, pairs: [] };
   }
   const order = finishOrder.map(Number);
-  const place = new Map();
-  order.forEach((seat, i) => place.set(seat, i + 1)); // 1=头游
 
   const head = order[0];
   const second = order[1];
@@ -143,11 +141,15 @@ export function pickMaxCard(cards, currentRank) {
 }
 
 /**
- * 还贡可选：点数 ≤ 10 的非王牌（2–10）
+ * 优先还 2–10，手中没有时允许还牌力最小的一张。
  * @param {import('./card.js').Card[]} hand
  */
-export function listReturnableCards(hand) {
-  return (hand || []).filter((c) => c && !isJoker(c) && c.rank >= 2 && c.rank <= 10);
+export function listReturnableCards(hand, currentRank = 2) {
+  const cards = (hand || []).filter(Boolean);
+  const ready = cards.filter(isValidReturnCard);
+  if (ready.length) return ready;
+  const lowest = Math.min(...cards.map((card) => rankStrength(card.rank, currentRank)));
+  return cards.filter((card) => rankStrength(card.rank, currentRank) === lowest);
 }
 
 /**
@@ -176,6 +178,7 @@ export class TributeStateMachine {
     this.pairs = [];
     this.anti = false;
     this.antiDetail = null;
+    this.leadSeat = null;
     /** @type {Array<{ from: number, to: number, card: import('./card.js').Card }>} */
     this.tributes = [];
     /** @type {Array<{ from: number, to: number, card: import('./card.js').Card }>} */
@@ -199,6 +202,7 @@ export class TributeStateMachine {
     this.antiDetail = checkAntiTribute(this.kind, this.pairs, this.hands);
     this.anti = this.antiDetail.anti;
     if (this.anti) {
+      this.leadSeat = this.finishOrder[0];
       this.phase = TributePhase.GAME_START;
       return this.snapshot();
     }
@@ -210,7 +214,7 @@ export class TributeStateMachine {
 
   /** 自动执行全部进贡 */
   _autoExecuteTributes() {
-    this.tributes = [];
+    const offers = [];
     for (const pair of this.pairs) {
       const hand = this.hands[pair.from] || [];
       const card = pickTributeCard(hand, this.currentRank);
@@ -218,9 +222,19 @@ export class TributeStateMachine {
         this.error = `seat ${pair.from} 无进贡牌`;
         continue;
       }
-      this.hands[pair.from] = removeCard(hand, card);
-      this.hands[pair.to] = [...(this.hands[pair.to] || []), card];
-      this.tributes.push({ from: pair.from, to: pair.to, card: { ...card } });
+      offers.push({ from: pair.from, card });
+    }
+    const head = this.finishOrder[0];
+    offers.sort((a, b) =>
+      rankStrength(b.card.rank, this.currentRank) - rankStrength(a.card.rank, this.currentRank)
+      || (head - a.from + 4) % 4 - (head - b.from + 4) % 4
+    );
+    this.tributes = offers.map((offer, i) => ({ ...offer, to: this.finishOrder[i] }));
+    this.pairs = this.tributes.map(({ from, to }) => ({ from, to }));
+    this.leadSeat = this.tributes[0]?.from ?? head;
+    for (const { from, to, card } of this.tributes) {
+      this.hands[from] = removeCard(this.hands[from], card);
+      this.hands[to] = [...(this.hands[to] || []), card];
     }
     // 收贡方按进贡顺序还贡
     this._returnQueue = this.tributes.map((t) => ({
@@ -249,7 +263,7 @@ export class TributeStateMachine {
     if (!card) {
       return { ok: false, reason: 'card_not_in_hand', snapshot: this.snapshot() };
     }
-    if (!isValidReturnCard(card)) {
+    if (!listReturnableCards(hand, this.currentRank).includes(card)) {
       return { ok: false, reason: 'invalid_return_rank', snapshot: this.snapshot() };
     }
     this.hands[fromSeat] = removeCard(hand, card);
@@ -273,8 +287,8 @@ export class TributeStateMachine {
    */
   autoReturn(fromSeat) {
     const hand = this.hands[fromSeat] || [];
-    const options = listReturnableCards(hand);
-    const pick = options.slice().sort((a, b) => a.rank - b.rank)[0];
+    const options = listReturnableCards(hand, this.currentRank);
+    const pick = options.sort((a, b) => rankStrength(a.rank, this.currentRank) - rankStrength(b.rank, this.currentRank))[0];
     if (!pick) return { ok: false, reason: 'no_return_card', snapshot: this.snapshot() };
     return this.returnTribute(fromSeat, pick);
   }
@@ -291,6 +305,7 @@ export class TributeStateMachine {
       pendingReturns: this._returnQueue.map((q) => ({ ...q })),
       hands: cloneHands(this.hands),
       currentRank: this.currentRank,
+      leadSeat: this.leadSeat,
       error: this.error,
       gameReady: this.phase === TributePhase.GAME_START,
     };
@@ -326,7 +341,7 @@ function findCard(hand, cardOrId) {
     return hand.find((c) => c.id === cardOrId) || null;
   }
   if (cardOrId.id) {
-    return hand.find((c) => c.id === cardOrId.id) || cardOrId;
+    return hand.find((c) => c.id === cardOrId.id) || null;
   }
   return hand.find((c) => c.rank === cardOrId.rank && c.suit === cardOrId.suit) || null;
 }

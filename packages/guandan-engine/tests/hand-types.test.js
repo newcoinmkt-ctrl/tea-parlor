@@ -12,6 +12,8 @@ import {
   bestGuanDanHand,
   HandType,
   compareGuanDanHands,
+  canSuppress,
+  suggestGuanDanPlay,
   describeCards,
 } from '../src/index.js';
 
@@ -242,4 +244,36 @@ test('无百搭时红心级牌可作普通级牌对子', () => {
   const cards = [H(10), C(10, 4)];
   const all = identifyGuanDanHand(cards, 10);
   assert.ok(all.some((h) => h.type === HandType.PAIR && h.primary === 10));
+});
+
+test('顺子、木板、钢板按自然点数，允许低 A 且组数固定', () => {
+  const cards = (ranks, copies, suit = 0) => ranks.flatMap((rank) =>
+    Array.from({ length: copies }, (_, i) => C(rank, suit || i + 1)));
+  const hand = (ranks, copies, suit) => bestGuanDanHand(cards(ranks, copies, suit), 5);
+  assert.ok(canSuppress(hand([2, 3, 4, 5, 6], 1, 1), hand([14, 2, 3, 4, 5], 1, 1), 5));
+  assert.equal(hand([14, 2, 3], 2).type, HandType.CONSEC_PAIRS);
+  assert.equal(hand([14, 2], 3).type, HandType.CONSEC_TRIPLES);
+  assert.equal(canSuppress(hand([3, 4, 5], 2), hand([4, 5, 6], 2), 5), false);
+  assert.equal(hand([2, 3, 4, 5], 2), null);
+  assert.equal(hand([2, 3, 4], 3), null);
+  assert.equal(hand([13, 14, 2], 2), null);
+});
+
+test('王牌单出、同色成对、同色王对作三带二，红心级牌不能配王', () => {
+  const big = [C(17, 0), C(17, 0)];
+  assert.equal(bestGuanDanHand(big, 5).type, HandType.PAIR);
+  assert.equal(bestGuanDanHand([big[0], C(16, 0)], 5), null);
+  assert.equal(bestGuanDanHand([...big, C(6, 1), C(6, 2), C(6, 4)], 5).type, HandType.TRIPLE_PAIR);
+  assert.equal(bestGuanDanHand([big[0], H(5)], 5), null);
+  assert.equal(identifyGuanDanHand([H(5)], 5).length, 1);
+});
+
+test('提示可从整手选出带百搭的三连对，并保留更大的炸弹', () => {
+  const previous = bestGuanDanHand([C(2, 1), C(2, 2), C(3, 1), C(3, 2), C(4, 1), C(4, 2)], 10);
+  const hand = [C(3, 1), C(3, 2), C(4, 1), C(4, 2), C(5, 1), H(10), C(9, 1), C(9, 2), C(9, 3), C(9, 4)];
+  const hint = suggestGuanDanPlay(hand, 10, previous);
+  assert.equal(hint.type, HandType.CONSEC_PAIRS);
+  assert.equal(hint.primary, 5);
+  assert.equal(hint.cards.length, 6);
+  assert.ok(hint.usesWild);
 });

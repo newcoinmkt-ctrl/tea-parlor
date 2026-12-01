@@ -50,7 +50,11 @@ export function resolvePassWind(ctx) {
  * winTeam: 头游所在队 0 表示 seats%2 队标识用 head%2 简化，或用 head seat 的队
  * places: 胜方两名次 [1,2] / [1,3] / [1,4]
  */
-export function analyzeFinish(finishOrder) {
+/** 升级数默认值；可由 opts.levels 覆盖（来自 tea-rules gd.doubleDownLevels 等） */
+export const DEFAULT_LEVELS = Object.freeze({ double_down: 3, one_three: 2, one_four: 1 });
+
+export function analyzeFinish(finishOrder, levels = DEFAULT_LEVELS) {
+  const L = { ...DEFAULT_LEVELS, ...(levels || {}) };
   const order = (finishOrder || []).map(Number);
   if (order.length < 2) {
     return { winTeamSeats: [], places: [], upgrade: 0, pattern: 'invalid' };
@@ -65,13 +69,13 @@ export function analyzeFinish(finishOrder) {
   let upgrade = 0;
   let pattern = 'other';
   if (places[0] === 1 && places[1] === 2) {
-    upgrade = 3;
+    upgrade = L.double_down;
     pattern = 'double_down'; // 双下
   } else if (places[0] === 1 && places[1] === 3) {
-    upgrade = 2;
+    upgrade = L.one_three;
     pattern = 'one_three';
   } else if (places[0] === 1 && places[1] === 4) {
-    upgrade = 1;
+    upgrade = L.one_four;
     pattern = 'one_four';
   } else {
     // 头游方必有 1；若算法异常
@@ -110,7 +114,7 @@ export function analyzeFinish(finishOrder) {
  */
 export function calculateLevelProgress(finishOrder, opts = {}) {
   const currentLevel = clampLevel(opts.currentLevel ?? 2);
-  const analysis = analyzeFinish(finishOrder);
+  const analysis = analyzeFinish(finishOrder, opts.levels);
   let { upgrade, pattern } = analysis;
 
   let appliedUpgrade = upgrade;
@@ -119,7 +123,7 @@ export function calculateLevelProgress(finishOrder, opts = {}) {
   let cleared = false;
 
   // 打 A 限制：仅双下或 1+3 过 A；1+4 不升级继续打 A
-  if (currentLevel === LEVEL_A) {
+  if (currentLevel === LEVEL_A && opts.winnerIsBanker !== false) {
     if (pattern === 'double_down' || pattern === 'one_three') {
       passedA = true;
       cleared = true;
@@ -198,6 +202,7 @@ export class GuanDanSettlement {
       clampLevel(opts.team1Level ?? 2),
     ];
     this.bankerTeam = opts.bankerTeam === 1 ? 1 : 0;
+    this.levels = { ...DEFAULT_LEVELS, ...(opts.levels || {}) };
     this.history = [];
     this.clearedTeam = null;
   }
@@ -215,15 +220,16 @@ export class GuanDanSettlement {
    * @param {number[]} finishOrder
    */
   settleHand(finishOrder) {
-    const analysis = analyzeFinish(finishOrder);
+    const analysis = analyzeFinish(finishOrder, this.levels);
     const winTeam = this.teamOf(analysis.head);
     const isBankerWin = winTeam === this.bankerTeam;
     const levelBefore = this.teamLevels[winTeam];
 
-    // 升级针对胜方；打 A 限制仅当胜方正在打 A（banker 且级为 A，或胜方级为 A）
+    // 胜队只有在本局实际打自己的 A 时才能过 A。
     const progress = calculateLevelProgress(finishOrder, {
       currentLevel: levelBefore,
       winnerIsBanker: isBankerWin,
+      levels: this.levels,
     });
 
     // 非 A 时正常升级；A 时用 progress 规则
@@ -242,9 +248,7 @@ export class GuanDanSettlement {
     this.teamLevels[winTeam] = cleared ? LEVEL_A : next;
 
     // 庄家：胜方继续打自己的级（常见规则：升级方下局为庄）
-    if (!progress.continueOnA || levelBefore !== LEVEL_A) {
-      this.bankerTeam = winTeam;
-    }
+    this.bankerTeam = winTeam;
 
     const record = {
       finishOrder: finishOrder.map(Number),

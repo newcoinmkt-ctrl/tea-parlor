@@ -731,12 +731,9 @@ export function createMahjongTable({
             seat: i,
             canHu: false,
             canPeng: true,
-            canGang: n >= 3,
+            canGang: n >= 3 && state.wall.length > 0,
             canChi: false,
           });
-        }
-        if (!dingque && n >= 3) {
-          claims.push({ type: 'gang', seat: i, canHu: false, canPeng: true, canGang: true, canChi: false });
         }
         // play9fin1a: 吃 — 仅序数牌 + 上家
         if (!dingque && i === chiSeat && tile.suit <= 2) {
@@ -1050,6 +1047,7 @@ export function createMahjongTable({
   }
 
   function humanCall(action) {
+    if (!['hu', 'chi', 'peng', 'gang', 'pass'].includes(action)) return { ok: false, reason: 'unknown_call' };
     if (state.phase !== 'call' || !state.lastDiscard) {
       // 点炮胡后 lastDiscard 可能被清，需从 discards 取
       if (action === 'hu' && state.phase === 'call') {
@@ -1097,6 +1095,8 @@ export function createMahjongTable({
       const same = countSame(state.hands[0], tile);
       if (action === 'peng' && same.length < 2) return { ok: false, reason: 'no_peng' };
       if (action === 'gang' && same.length < 3) return { ok: false, reason: 'no_gang' };
+      if (action === 'gang' && state.wall.length === 0) return { ok: false, reason: 'wall_empty' };
+      if (state.status[0] !== PlayerStatus.ACTIVE) return { ok: false, reason: 'cannot_meld' };
       const pr = doPeng(0, tile, action === 'gang');
       if (pr && pr.ok === false) return pr;
       return { ok: true, peng: true, deducted: pr?.deducted };
@@ -1142,6 +1142,14 @@ export function createMahjongTable({
     return { ok: true };
   }
 
+  function selfGangCandidates(player, type) {
+    if (state.wall.length === 0) return [];
+    const hand = state.hands[player].filter((tile) => tile.suit !== state.missingSuits[player]);
+    return type === GangType.AN
+      ? findAnGangCandidates(hand)
+      : findBuGangCandidates(hand, state.melds[player].filter((meld) => meld.type === 'peng'));
+  }
+
   /** 暗杠 / 补杠（自己回合） */
   function gangSelf(player, opts = {}) {
     if (state.phase !== 'discard') return { ok: false, reason: 'not_discard' };
@@ -1149,7 +1157,7 @@ export function createMahjongTable({
 
     const type = opts.type || GangType.AN;
     if (type === GangType.AN) {
-      const cands = findAnGangCandidates(state.hands[player]);
+      const cands = selfGangCandidates(player, type);
       const cand = opts.tile
         ? cands.find((c) => c.suit === opts.tile.suit && c.rank === opts.tile.rank)
         : cands[0];
@@ -1178,8 +1186,7 @@ export function createMahjongTable({
     }
 
     if (type === GangType.MING_BU) {
-      const pengs = state.melds[player].filter((m) => m.type === 'peng');
-      const cands = findBuGangCandidates(state.hands[player], pengs);
+      const cands = selfGangCandidates(player, type);
       const cand = opts.tile
         ? cands.find((c) => c.suit === opts.tile.suit && c.rank === opts.tile.rank)
         : cands[0];
@@ -1214,15 +1221,9 @@ export function createMahjongTable({
 
   function snapshot() {
     const missing = state.missingSuits[0];
-    const anGang = state.phase === 'discard' && state.current === 0
-      ? findAnGangCandidates(state.hands[0])
-      : [];
-    const buGang = state.phase === 'discard' && state.current === 0
-      ? findBuGangCandidates(
-        state.hands[0],
-        state.melds[0].filter((m) => m.type === 'peng')
-      )
-      : [];
+    const ownDiscard = state.phase === 'discard' && state.current === 0;
+    const anGang = ownDiscard ? selfGangCandidates(0, GangType.AN) : [];
+    const buGang = ownDiscard ? selfGangCandidates(0, GangType.MING_BU) : [];
 
     let callOptions = null;
     if (state.phase === 'call' && state.lastDiscard) {
@@ -1238,7 +1239,7 @@ export function createMahjongTable({
         canPeng: countSame(state.hands[0], tile).length >= 2
           && state.status[0] === PlayerStatus.ACTIVE
           && !(missing != null && missing >= 0 && missing <= 2 && tile.suit === missing),
-        canGang: countSame(state.hands[0], tile).length >= 3
+        canGang: state.wall.length > 0 && countSame(state.hands[0], tile).length >= 3
           && state.status[0] === PlayerStatus.ACTIVE
           && !(missing != null && missing >= 0 && missing <= 2 && tile.suit === missing),
         canChi: canChiLegal,
@@ -1272,6 +1273,7 @@ export function createMahjongTable({
         }
         : null,
       current: state.current,
+      drawn: state.drawn,
       dealer: state.dealer,
       phase: state.phase,
       winner: state.winner,

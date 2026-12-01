@@ -163,6 +163,21 @@ export function brandMgCardBackBadgeHtml(brand = ACTIVE_BRAND) {
 }
 
 /**
+ * P0 · Ed 定：广告只允许两种位置——牌桌中央水印（*-table-center）与牌背（*-card-back）。
+ * 其余（结算页、匹配页、轨道/皮肤/牌面/服装/房卡标签等）一律不展示；任何弹窗式、遮挡操作区的位置都不允许。
+ * 开关来自 TEA_RULES.ads（tableCenterWatermark / cardBack / settlementSlot / matchingSlot），槽位系统本身保留。
+ * @param {string} slotId
+ * @param {{tableCenterWatermark?:boolean, cardBack?:boolean}} [ads]
+ */
+export function adSlotAllowed(slotId, ads) {
+  const a = ads || (typeof window !== 'undefined' && window.__teaRules?.ads) || { tableCenterWatermark: true, cardBack: true };
+  const id = String(slotId || '');
+  if (/-table-center$/.test(id)) return a.tableCenterWatermark !== false;
+  if (/-card-back$/.test(id)) return a.cardBack !== false;
+  return false;
+}
+
+/**
  * 把投放写入 DOM 上所有 [data-ad-slot]
  * @param {ReturnType<typeof defaultBrandPlacements>} [placements]
  */
@@ -171,7 +186,7 @@ export function applyBrandPlacements(placements = defaultBrandPlacements()) {
   for (const node of document.querySelectorAll('[data-ad-slot]')) {
     const slotId = node.getAttribute('data-ad-slot');
     const p = bySlot.get(slotId);
-    if (!p || p.enabled === false) {
+    if (!p || p.enabled === false || !adSlotAllowed(slotId)) {
       node.hidden = true;
       continue;
     }

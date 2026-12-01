@@ -413,3 +413,27 @@ test('静态 API 与引擎一致', () => {
   assert.equal(dist.awards.p0, 75); // main 25*3
   assert.equal(dist.awards.p2, 50); // side 25*2 (p1 folded ineligible but contributed)
 });
+
+test('short all-ins reopen a prior caller only after a cumulative full raise', () => {
+  function setup(lastStack) {
+    const engine = new TexasBettingEngine({
+      chips: [1000, 30, lastStack, 1000], playerIds: ['a', 'b', 'c', 'd'], smallBlind: 10, bigBlind: 20,
+    });
+    engine.startHand();
+    assert.ok(engine.call('d').ok);
+    assert.ok(engine.call('a').ok);
+    assert.ok(engine.allIn('b').ok);
+    assert.ok(engine.allIn('c').ok);
+    assert.equal(engine.currentSeat, 3);
+    return engine;
+  }
+
+  const short = setup(39);
+  assert.equal(short.raise('d', 59).reason, 'raise_not_reopened');
+  assert.equal(short.allIn('d').reason, 'raise_not_reopened');
+  assert.ok(short.call('d').ok);
+
+  const full = setup(40);
+  assert.equal(full.minRaiseTo(), 60);
+  assert.ok(full.raise('d', 60).ok);
+});

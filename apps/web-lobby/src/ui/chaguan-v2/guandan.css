@@ -1,0 +1,74 @@
+/* 茶馆 v2 · P0-08 掼蛋对局 (port of chaguan-ui/p0/guandan.css, .cgg-* scoped). 844×390 stage, scale-only. */
+.cgg-layer { z-index: 8990; }
+html.cg-gd-on[data-cg-ui="v2"] #multiGameView { visibility: hidden !important; }
+.cgg-bg { object-position: center bottom; filter: brightness(.78) saturate(1.05); }
+.cgg-veil { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 40%, rgba(3,8,26,.55) 100%), linear-gradient(rgba(5,9,30,.45), rgba(5,9,30,0) 22%); pointer-events: none; }
+.cgg-back { position: absolute; left: 10px; top: 8px; }
+.cgg-char { position: absolute; filter: drop-shadow(0 8px 6px rgba(0,0,0,.45)); pointer-events: none; }
+.cgg-char.off { filter: grayscale(.9) brightness(.7) drop-shadow(0 8px 6px rgba(0,0,0,.45)); }
+.cgg-stage .cg-gshadow { height: 20px; }
+.cgg-lvl { position: absolute; left: 58px; top: 8px; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 999px; background: rgba(8,14,40,.55); box-shadow: inset 0 0 0 1.5px rgba(245,208,106,.55); font-size: 14px; font-weight: 700; backdrop-filter: blur(6px); white-space: nowrap; }
+.cgg-lvl .n { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(#FBDD85, #E8B84A); color: #3A240C; font-family: var(--cg-font-num, Inter, sans-serif); font-weight: 900; font-size: 21px; display: grid; place-items: center; box-shadow: 0 2px 0 #8F6510; line-height: 1; }
+.cgg-lvl .w { font-size: 12px; color: #FFB4A6; font-weight: 700; }
+.cgg-lvl .w b { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #E65A43; color: #fff; font-size: 10px; margin-right: 3px; vertical-align: 1px; }
+.cgg-teams { position: absolute; left: 266px; top: 8px; height: 40px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 10px; border-radius: 999px; background: rgba(8,14,40,.55); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.18); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.cgg-teams span { display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; border-radius: 13px; background: #2A55C4; }
+.cgg-teams span.o { background: #8A4A2E; }
+.cgg-teams b { font-family: var(--cg-font-num, Inter, sans-serif); font-size: 15px; font-weight: 900; color: #FFE9A8; }
+.cgg-tr { position: absolute; right: 10px; top: 8px; display: flex; gap: 8px; }
+.cgg-pill { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 16px; border-radius: 999px; background: rgba(8,14,40,.55); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.22), 0 3px 8px rgba(0,0,0,.3); backdrop-filter: blur(6px); font-size: 15px; font-weight: 700; letter-spacing: 1px; }
+.cgg-pill.on { box-shadow: inset 0 0 0 2px #7CFFB8, 0 3px 8px rgba(0,0,0,.3); color: #7CFFB8; }
+.cgg-sign { position: absolute; width: 88px; border-radius: 14px; padding: 5px 6px 6px; text-align: center; background: linear-gradient(#8A5A2E, #5E3A1B); box-shadow: inset 0 0 0 2px #E8B84A, 0 5px 10px rgba(0,0,0,.45); pointer-events: none; }
+.cgg-sign::before, .cgg-sign::after { content: ""; position: absolute; top: -12px; width: 3px; height: 12px; background: #C9A15A; }
+.cgg-sign::before { left: 16px; } .cgg-sign::after { right: 16px; }
+.cgg-sign .nm { font-size: 12px; font-weight: 700; color: #FFE9A8; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cgg-sign .ct { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 2px; }
+.cgg-sign .ct b { font-family: var(--cg-font-num, Inter, sans-serif); font-size: 24px; font-weight: 900; color: #fff; line-height: 1; text-shadow: 0 2px 0 rgba(0,0,0,.4); }
+.cgg-sign .ct b small { font-size: 12px; font-weight: 700; margin-left: 1px; }
+.cgg-sign .cb { width: 18px; height: 25px; border-radius: 4px; background: linear-gradient(#2B4BA6, #14286E); box-shadow: 0 0 0 1.5px #F7F3EA inset, 0 1px 2px rgba(0,0,0,.5); position: relative; }
+.cgg-sign .cb::after { content: ""; position: absolute; inset: 4px; border: 1px solid rgba(245,208,106,.9); border-radius: 2px; }
+.cgg-sign.mate { box-shadow: inset 0 0 0 2px #7CB4FF, 0 5px 10px rgba(0,0,0,.45); }
+.cgg-sign.turn { box-shadow: inset 0 0 0 2px #7CFFB8, 0 0 14px rgba(124,255,184,.6), 0 5px 10px rgba(0,0,0,.45); }
+.cgg-tm { display: inline-grid; place-items: center; height: 16px; padding: 0 6px; border-radius: 8px; font-size: 10px; font-weight: 800; color: #fff; background: #2A55C4; margin-right: 4px; vertical-align: 1px; line-height: 1; font-style: normal; }
+.cgg-tm.o { background: #B0623A; }
+.cgg-played { position: absolute; display: flex; pointer-events: none; }
+.cgg-played .cg-card + .cg-card { margin-left: -14px; }
+.cgg-bubble { position: absolute; padding: 5px 14px; border-radius: 16px; background: #fff; color: #2b2b3a; font-size: 18px; font-weight: 800; letter-spacing: 2px; box-shadow: 0 4px 10px rgba(0,0,0,.35); pointer-events: none; }
+.cgg-bubble::after { content: ""; position: absolute; bottom: -8px; left: 18px; border: 9px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.cgg-turnclock { position: absolute; pointer-events: none; transform: scale(.8); transform-origin: 0 0; }
+.cgg-actions { position: absolute; left: 0; right: 0; top: 214px; display: flex; justify-content: center; align-items: center; gap: 14px; padding-left: 20px; }
+.cgg-stage .cgg-b { height: 52px; min-width: 104px; font-size: 22px; letter-spacing: 2px; }
+.cgg-stage .cgg-b.wide { min-width: 130px; }
+.cgg-stage .cg-off { filter: grayscale(.55) brightness(.8); opacity: .8; }
+.cgg-trow { position: absolute; left: 0; right: 0; top: 214px; display: flex; justify-content: center; align-items: center; gap: 14px; }
+.cgg-trow .msg { height: 44px; display: inline-flex; align-items: center; padding: 0 18px; border-radius: 999px; background: rgba(8,14,40,.72); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.22); font-size: 15px; font-weight: 700; }
+.cgg-clock { width: 50px; height: 54px; position: relative; margin: 0 -2px; flex: none; }
+.cgg-clock svg { width: 100%; height: 100%; overflow: visible; }
+.cgg-clock .t { position: absolute; left: 0; right: 0; top: 17px; text-align: center; font-family: var(--cg-font-num, Inter, sans-serif); font-weight: 900; font-size: 18px; color: #3A2410; line-height: 1; }
+.cgg-clock.warn .t { color: #D8392B; }
+.cgg-hand { position: absolute; inset: 0; pointer-events: none; touch-action: none; overscroll-behavior: contain; }
+.cgg-hc { position: absolute; padding: 0; background: none; pointer-events: auto; touch-action: manipulation; transition: top .12s ease; }
+.cgg-hc .cg-card.sel { box-shadow: 0 0 0 1px rgba(60,40,10,.25), 0 0 0 3px #7CFFB8, 0 6px 12px rgba(0,0,0,.4); }
+.cgg-stage .cg-card.wildcard { box-shadow: 0 0 0 2.5px #F5D06A, 0 0 10px rgba(245,208,106,.8), 0 3px 6px rgba(0,0,0,.32); }
+.cgg-stage .cg-card.wildcard .st { font-size: 0; top: calc(var(--w) * .5); }
+.cgg-stage .cg-card.wildcard .st::after { content: "配"; display: inline-grid; place-items: center; width: calc(var(--w) * .4); height: calc(var(--w) * .4); border-radius: 50%; background: linear-gradient(#FBDD85, #E8B84A); color: #3A240C; font-size: calc(var(--w) * .26); font-weight: 900; font-family: var(--cg-font-sans, sans-serif); }
+.cgg-me { left: 10px; bottom: 10px; pointer-events: none; }
+.cgg-me .cg-avt { width: 34px; height: 34px; flex: none; }
+.cgg-rt { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.cgg-sort, .cgg-chat { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; padding: 0 18px; border-radius: 999px; font-size: 17px; font-weight: 800; background: rgba(8,14,40,.66); box-shadow: inset 0 0 0 1.5px rgba(245,208,106,.55), 0 3px 8px rgba(0,0,0,.3); color: #FFE9A8; letter-spacing: 2px; }
+.cgg-sort.on { box-shadow: inset 0 0 0 2px #7CFFB8, 0 3px 8px rgba(0,0,0,.3); }
+.cgg-chat { font-weight: 700; color: #F7F3EA; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.28), 0 3px 8px rgba(0,0,0,.3); padding-left: 14px; letter-spacing: 0; }
+.cgg-chat svg { width: 22px; height: 22px; stroke: #F7F3EA; fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.cgg-menu { position: absolute; right: 10px; top: 58px; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px; background: rgba(8,14,40,.88); box-shadow: inset 0 0 0 1.5px rgba(245,208,106,.45); z-index: 400; }
+.cgg-menu[hidden] { display: none; }
+.cgg-menu button { height: 44px; padding: 0 18px; border-radius: 10px; background: rgba(255,255,255,.08); font-size: 15px; font-weight: 700; }
+.cgg-toast { position: absolute; left: 50%; top: 168px; transform: translateX(-50%); padding: 8px 18px; border-radius: 999px; background: rgba(8,14,40,.86); box-shadow: inset 0 0 0 1.5px rgba(245,208,106,.5); font-size: 15px; font-weight: 700; white-space: nowrap; z-index: 500; pointer-events: none; }
+.cgg-toast[hidden] { display: none; }
+.cgg-place { position: absolute; right: -10px; top: -10px; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 900; font-style: normal; color: #3A240C; background: linear-gradient(#FBDD85, #E8B84A); box-shadow: 0 2px 0 #8F6510; }
+.cgg-place.p1 { background: linear-gradient(#E6EEF8, #B9C6D8); } .cgg-place.p2 { background: linear-gradient(#F1C9A0, #C98A55); } .cgg-place.p3 { background: #59627A; color: #fff; box-shadow: none; }
+.cgg-meter { position: absolute; left: 50%; top: 54px; transform: translateX(-50%); display: flex; gap: 2px; padding: 4px 8px; border-radius: 12px; background: rgba(8,14,40,.72); box-shadow: inset 0 0 0 1.5px rgba(245,208,106,.45); pointer-events: none; z-index: 300; }
+.cgg-meter span { display: flex; flex-direction: column; align-items: center; min-width: 24px; line-height: 1.1; }
+.cgg-meter small { font-size: 10px; color: #C9D2EA; } .cgg-meter b { font-family: var(--cg-font-num, Inter, sans-serif); font-size: 14px; color: #fff; }
+.cgg-meter .lv small, .cgg-meter .lv b { color: #FFE06A; }
+.cgg-ad { position: absolute; left: 676px; top: 244px; width: 150px; text-align: center; font-size: 13px; font-weight: 800; letter-spacing: 2px; color: rgba(255, 233, 168, .55); text-shadow: 0 1px 2px rgba(0,0,0,.5); pointer-events: none; }
+.cgg-mine { transform: translateX(-50%); }

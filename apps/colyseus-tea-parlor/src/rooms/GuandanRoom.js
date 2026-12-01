@@ -3,6 +3,7 @@
  * 消息协议与 H5 guandan snapshot 同构
  */
 import colyseus from 'colyseus';
+import { armRoomClock, clearRoomClock } from '../turnClock.js';
 import { verifySessionToken } from '@tea-parlor/session-auth';
 import {
   GdTable,
@@ -194,16 +195,24 @@ export class GuandanRoom extends Room {
     this.table.disconnect(uid);
     this._broadcast();
 
-    const trusteeT = this.clock.setTimeout(() => {
+    // P0-05: wall-clock (patchRate=null → Colyseus clock may not tick)
+    const trusteeH = setTimeout(() => {
       this.table.applyTrustee(uid);
       this._broadcast();
       this._pumpAi();
-    }, TRUSTEE_MS);
+    }, (this.table.rules?.reconnect?.trusteeAfterMs ?? TRUSTEE_MS));
+    const trusteeT = { clear: () => clearTimeout(trusteeH) };
 
     this._leaveTimers.set(uid, { trusteeT });
 
+    // Ed: 断线绝不判负 — 座位保留到本手结束，系统托管代打；forfeitAfterMs>0 才启用旧的判负行为
+    const rc = this.table.rules?.reconnect || {};
+    const forfeitOn = Number(rc.forfeitAfterMs) > 0;
+    const holdSec = forfeitOn ? rc.forfeitAfterMs / 1000 : (Number(rc.holdSeatSeconds) || 3600);
     try {
-      await this.allowReconnection(client, FORFEIT_MS / 1000);
+      const recon = this.allowReconnection(client, holdSec);
+      (this._recon ||= new Map()).set(uid, recon);
+      await recon;
       this._clearLeaveTimers(uid);
       this.table.reconnect(uid);
       this._broadcast();
@@ -211,10 +220,17 @@ export class GuandanRoom extends Room {
     } catch {
       this._clearLeaveTimers(uid);
       if (this.table.phase !== 'settle') {
-        this.table.forfeit(uid);
-        await this._settleWallet();
-        this._broadcast();
-        this.clock.setTimeout(() => this.disconnect(), 50);
+        if (forfeitOn) {
+          this.table.forfeit(uid);
+          await this._settleWallet();
+          this._broadcast();
+          setTimeout(() => this.disconnect(), 50);
+        } else {
+          // hold window elapsed: stay seated under trustee until the hand ends (no forfeit)
+          this.table.applyTrustee(uid);
+          this._broadcast();
+          this._pumpAi();
+        }
       }
     }
   }
@@ -300,7 +316,7 @@ export class GuandanRoom extends Room {
     this.table.forfeit(uid);
     await this._settleWallet();
     this._broadcast();
-    this.clock.setTimeout(() => this.disconnect(), 50);
+    setTimeout(() => this.disconnect(), 50);
   }
 
   _clearLeaveTimers(uid) {
@@ -354,9 +370,26 @@ export class GuandanRoom extends Room {
     }, delay);
   }
 
-  _broadcast() {
-    for (const c of this.clients) this._push(c);
+  /** hand over → release any held reconnection seats so the room can dispose (no forfeit needed) */
+  _dropRecon() {
+    if (!this._recon?.size) return;
+    for (const d of this._recon.values()) { try { d.reject?.(false); } catch (_) { /* ignore */ } }
+    this._recon.clear();
   }
+
+  _broadcast() {
+    if (this.table?.phase === 'settle') this._dropRecon();
+    for (const c of this.clients) this._push(c);
+    // P0-04 server turn clock (timeout → trustee + AI acts)
+    armRoomClock(this, () => this.table?.syncTurnClock?.(), (key) => {
+      if (this.table?.onTurnTimeout?.(key)) this._broadcast();
+    });
+  }
+
+  onDispose() {
+    clearRoomClock(this);
+  }
+
 
   _push(client) {
     if (!this.table) return;

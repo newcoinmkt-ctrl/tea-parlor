@@ -11,7 +11,7 @@
  *   - 同池多人牌力相同则均分（余数给座位靠前 / id 序靠前者）
  */
 
-import { compareHands, hasLeopardAmong } from './hand-types.js';
+import { showdownScores } from './hand-types.js';
 import { PlayerStatus, isContendingStatus, isOutStatus } from './constants.js';
 
 /**
@@ -141,31 +141,19 @@ export function buildSidePots(players) {
 /**
  * 在 eligible 中按牌力找出胜者（可多人平分）
  * @param {PotPlayer[]} candidates
- * @param {boolean} hasLeopardInGame
  * @returns {PotPlayer[]}
  */
-export function pickPotWinners(candidates, hasLeopardInGame = false) {
+export function pickPotWinners(candidates) {
   if (!candidates.length) return [];
   if (candidates.length === 1) return candidates.slice();
 
-  const hasLeo =
-    hasLeopardInGame
-    || hasLeopardAmong(candidates.map((p) => p.cards).filter((c) => c && c.length === 3));
+  const withCards = candidates.filter((player) => player.cards?.length === 3);
+  if (!withCards.length) return candidates.slice(0, 1);
 
-  let best = [candidates[0]];
-  for (let i = 1; i < candidates.length; i++) {
-    const cur = candidates[i];
-    const a = cur.cards;
-    const b = best[0].cards;
-    if (!a || a.length !== 3) continue;
-    if (!b || b.length !== 3) {
-      best = [cur];
-      continue;
-    }
-    const cmp = compareHands(a, b, hasLeo);
-    if (cmp > 0) best = [cur];
-    else if (cmp === 0) best.push(cur);
-  }
+  // 只比较有资格赢取本池的牌。
+  const scores = showdownScores(withCards.map((player) => player.cards));
+  const high = Math.max(...scores);
+  const best = withCards.filter((_, i) => scores[i] === high);
   // 座位稳定序
   best.sort((x, y) => (x.seat ?? 0) - (y.seat ?? 0) || String(x.id).localeCompare(String(y.id)));
   return best;
@@ -175,10 +163,6 @@ export function pickPotWinners(candidates, hasLeopardInGame = false) {
  * 完整奖池分配
  *
  * @param {PotPlayer[]} players
- * @param {{
- *   hasLeopardInGame?: boolean,
- *   compareFn?: (a, b, hasLeo) => number,
- * }} [options]
  * @returns {{
  *   pots: Array<SidePot & { winnerIds: string[], shares: Record<string, number> }>,
  *   awards: Record<string, number>,
@@ -188,7 +172,7 @@ export function pickPotWinners(candidates, hasLeopardInGame = false) {
  *   sidePotsTotal: number,
  * }}
  */
-export function settleAllPots(players, options = {}) {
+export function settleAllPots(players) {
   const list = (players || []).map((p, i) => ({
     id: String(p.id),
     betTotal: Math.max(0, Math.floor(Number(p.betTotal) || 0)),
@@ -200,12 +184,6 @@ export function settleAllPots(players, options = {}) {
 
   const byId = new Map(list.map((p) => [p.id, p]));
   const rawPots = buildSidePots(list);
-  const hasLeo = options.hasLeopardInGame != null
-    ? !!options.hasLeopardInGame
-    : hasLeopardAmong(
-      list.filter((p) => canWinPot(p) && p.cards?.length === 3).map((p) => p.cards)
-    );
-
   /** @type {Record<string, number>} */
   const awards = {};
   for (const p of list) awards[p.id] = 0;
@@ -243,7 +221,7 @@ export function settleAllPots(players, options = {}) {
       return { ...pot, winnerIds, shares, refund: true };
     }
 
-    const winners = pickPotWinners(eligible, hasLeo);
+    const winners = pickPotWinners(eligible);
     winnerIds = winners.map((w) => w.id);
 
     if (winners.length === 1) {

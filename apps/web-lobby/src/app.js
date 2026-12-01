@@ -1,3 +1,4 @@
+import { chooseTrusteeCards } from '/vendor/doudizhu-engine/trustee.js';
 /**
  * Tea Parlor H5 — JJ 经典三人叫分斗地主人机桌
  * 规则：docs/02-规则资料/平台玩法说明.md 及各玩法说明（斗地主见 JJ 文档；与引擎一致）
@@ -45,6 +46,13 @@ import { initHandFit, fitAllHands } from './net/hand-layout.js?v=play9fin7c';
 import { tableActsFromOnlineRoom } from './net/ddz-table-acts.js?v=play9fin7c';
 import { evaluatePlaySelection } from './net/ddz-play-validate.js?v=play9fin7c';
 import { shouldIgnoreMouseAfterTouch, isTapGesture } from './net/ddz-hand-touch.js?v=play9fin7c';
+// ── P0 (cgp0a): central rules + shared settlement/timeout policy (server-authoritative online; same policy local) ──
+import { nextHint, hintKey, ddzActionState, shouldBlockScroll, ddzClockSpec } from './net/ddz-p0-interaction.js?v=cgp0a';
+import { computeDdzSettlementV2 } from '/vendor/doudizhu-engine/settlement-v2.js';
+import { timeoutAction, autoLastCard } from '/vendor/doudizhu-engine/timeout-policy.js';
+import { resolveTeaRules, ddzCapMultiple, ddzCarryCap } from '/vendor/common/tea-rules.js';
+import { lobbyReturnTarget } from './net/lobby-return.js?v=cgp0a';
+import { recommendRoom } from './net/room-recommend.js?v=cgp0a';
 import { initTableOrientation, expandTelegramTable, syncTableStageLandscape, syncViewportHeight } from './net/table-orient.js?v=play9fin7c';
 import { stripGuandanChrome, stripGuandanChromeFromDocument } from './net/strip-gd-chrome.js';
 import { CACHE_STAMP, formatLobbyVersionLabel } from './net/build-stamp.js';
@@ -159,6 +167,20 @@ const PINUS_MODE_KEY = 'tea-parlor-play-mode'; // 'local' | 'colyseus' | 'pinus'
  * 斗地主场次（参照 QQ 斗地主大厅：底分 + 在线 + 入场门槛）
  * stake = 底分（金币）
  */
+/** P0 central rules (preview override: ?rules=<json> or localStorage tp_rules_json; online server is authoritative). */
+function readRulesOverride() {
+  try {
+    const q = new URLSearchParams(location.search).get('rules');
+    if (q) return q;
+    return localStorage.getItem('tp_rules_json');
+  } catch (_) { return null; }
+}
+const TEA_RULES = resolveTeaRules(readRulesOverride());
+try {
+  window.__teaRules = TEA_RULES;
+  if (TEA_RULES.ads?.tableCenterWatermark === false) document.documentElement.setAttribute('data-ad-watermark', 'off');
+} catch (_) { /* ignore */ }
+
 const ROOMS = {
   // 通用快捷 id
   novice: { id: 'novice', name: '新手场', stake: 12, minEntry: 1000, maxEntry: 15000, unit: 1, currency: 'ingot', online: 41286 },
@@ -187,6 +209,19 @@ const ROOMS = {
  * - lianzha  连炸：支持连续炸弹牌型与 2^N 倍率
  * - laizi    天地癞子：随机癞子可当任意牌
  */
+// P0-06 / Ed 定档：4 档场次（新手/初级/中级/高级）底分 10/50/200/1000，入场≈底分×100（初级 5000 / 中级 20000 / 高级 100000）。
+// 新手无入场下限，另有「携带上限」entryMax（默认 5000）。全部来自 TEA_RULES.ddz.rooms，可配置。
+const DDZ_ROOM_LABEL = { novice: '新手场', classic: '初级场', mid: '中级场', high: '高级场', friend: '好友房' };
+for (const [rid, def] of Object.entries(TEA_RULES.ddz.rooms || {})) {
+  const r = ROOMS[rid];
+  if (!r) continue;
+  r.name = DDZ_ROOM_LABEL[rid] || def.label || r.name;
+  r.stake = Number(def.base);
+  r.minEntry = Number(def.entryMin) || 0;
+  r.maxEntry = Number(def.entryMax) > 0 ? Number(def.entryMax) : undefined;
+}
+// 旧占位档位 normal/top 仍留在 ROOMS（兼容旧引用），但不再出现在任何场次列表（DDZ_TIER_IDS / variant.rooms）
+
 const DDZ_VARIANTS = {
   buxipai: {
     id: 'buxipai',
@@ -194,7 +229,7 @@ const DDZ_VARIANTS = {
     desc: '不洗牌 · 长牌多 · 炸弹连炸多',
     title: '不洗牌',
     tip: '牌堆少洗，顺子/连对更多，适合连炸',
-    rooms: ['novice', 'classic', 'normal', 'mid', 'high', 'top'],
+    rooms: ['novice', 'classic', 'mid', 'high'],
     bombExtra: 1,
     enableDouble: true,
     enableChainBomb: true,
@@ -205,7 +240,7 @@ const DDZ_VARIANTS = {
     desc: '欢乐经典 · 叫分 · 加倍反加倍',
     title: '欢乐经典',
     tip: '叫分 1/2/3 · 加倍/超级加倍 · 炸弹翻倍',
-    rooms: ['novice', 'classic', 'normal', 'mid', 'high', 'top'],
+    rooms: ['novice', 'classic', 'mid', 'high'],
     bombExtra: 1,
     enableDouble: true,
     enableChainBomb: true,
@@ -217,7 +252,7 @@ const DDZ_VARIANTS = {
     desc: '经典三人 · 标准叫分 1/2/3',
     title: '经典',
     tip: 'JJ/QQ 经典规则 · 标准洗牌',
-    rooms: ['novice', 'classic', 'normal', 'mid', 'high', 'top'],
+    rooms: ['novice', 'classic', 'mid', 'high'],
     bombExtra: 0,
     enableDouble: false,
     enableChainBomb: true,
@@ -228,7 +263,7 @@ const DDZ_VARIANTS = {
     desc: '连炸斗地主 · 连续炸弹 · 2^N 倍',
     title: '连炸',
     tip: '支持二连炸及以上 · N 连炸倍率 2^N · 王炸最大',
-    rooms: ['novice', 'classic', 'normal', 'mid', 'high', 'top'],
+    rooms: ['novice', 'classic', 'mid', 'high'],
     bombExtra: 0,
     enableDouble: true,
     enableChainBomb: true,
@@ -240,7 +275,7 @@ const DDZ_VARIANTS = {
     desc: '天地癞子 · 随机癞子可当任意牌',
     title: '天地癞子',
     tip: '随机一点数为癞子（王除外）· 可凑顺子/对子/软炸',
-    rooms: ['novice', 'classic', 'normal', 'mid', 'high', 'top'],
+    rooms: ['novice', 'classic', 'mid', 'high'],
     bombExtra: 0,
     enableDouble: false,
     enableChainBomb: false,
@@ -255,14 +290,31 @@ let ddzMatchAborted = false;
 /** play9fin6a: visible field selection for DDZ rooms */
 let selectedDdzRoomId = 'novice';
 let lastMatchRoomId = 'novice';
+/** P0-06: once the player taps a tier we stop auto-moving the selection to the recommendation */
+let ddzRoomUserPicked = false;
 let lastMatchOpts = { variant: 'classic', currency: 'ingot' };
 
 const DDZ_TIER_IDS = {
-  gold: ['novice', 'classic', 'high'],
+  gold: ['novice', 'classic', 'mid', 'high'],
   season: ['c_novice', 'c_classic', 'c_high'],
 };
-const DDZ_QUEUE = ['经典叫分 · 联网匹配', '经典叫分 · 联网匹配', '经典叫分 · 联网匹配'];
-const DDZ_TIER_LABEL = ['新手', '经典', '高级'];
+/** 场次入场文案：新手无门槛但有携带上限；其余 入场 ≥ minEntry */
+function tierNeedText(room, unit) {
+  if (!room.minEntry && room.maxEntry) return `无入场门槛 · 携带上限 ${format(room.maxEntry)}`;
+  return `入场 ${format(room.minEntry)} ${unit}`;
+}
+function tierNeedShort(room) {
+  if (!room.minEntry && room.maxEntry) return `携带 ≤ ${format(room.maxEntry)}`;
+  return `入场 ≥ ${format(room.minEntry)}`;
+}
+/** 携带筹码：金币余额，新手场再按 entryMax（默认 5000）封顶；输赢不超过携带 */
+function ddzCarryOf(roomId) {
+  const bal = Math.max(0, Number(appState.ingots) || 0);
+  const cap = ddzCarryCap(TEA_RULES, roomId);
+  return cap ? Math.min(bal, cap) : bal;
+}
+const DDZ_QUEUE = ['经典叫分 · 联网匹配', '经典叫分 · 联网匹配', '经典叫分 · 联网匹配', '经典叫分 · 联网匹配'];
+const DDZ_TIER_LABEL = ['新手', '初级', '中级', '高级'];
 let _txDealerSyncing = false;
 
 /** 链游测试区结算币种标签（内部键仍为 crypto，余额走赛季积分账本） */
@@ -765,6 +817,15 @@ async function boot() {
         renderGame();
         return true;
       },
+      ddzSettleSnapshot: () => ddzSettleSnapshot(),
+      /** P0-07 unified settlement actions */
+      changeTable: () => changeTable(),
+      changeTableMulti: () => changeTableMulti(),
+      againDdz: () => { hideDdzResultModal(); startRoom(game?.roomId || 'novice'); },
+      rules: () => TEA_RULES,
+      /** QA: emit a local all-pass / timeout / settle quickly */
+      qaTimeout: () => { onDdzLocalTimeout(); return true; },
+      qaSettle: (winner = HUMAN) => { if (!game || game.online) return false; if (game.landlord < 0) { game.landlord = HUMAN; game.currentBid = Math.max(1, game.currentBid || 1); } settle(winner); return true; },
       toggleCard: (cardId) => toggleCardSelect(cardId),
       selectionPlayState: () => selectionPlayState(),
       play: () => onPlay(),
@@ -2486,8 +2547,22 @@ function prepareMultiTable() {
   forceCloseMultiView();
 }
 
+/** P0-07 · last multi-table entry, so 换桌 can re-enter the same 场次 with a fresh table. */
+let lastMultiStart = null;
+function changeTableMulti() {
+  const last = lastMultiStart;
+  if (!last) return false;
+  try { document.getElementById('mgResultLobby')?.click(); } catch (_) { /* ignore */ }
+  setTimeout(() => {
+    if (last.kind === 'mj') startMahjong(last.key, { ...last.options, fresh: true });
+    else if (last.kind === 'gd') startGuanDan(last.key, { ...last.options, fresh: true });
+  }, 60);
+  return true;
+}
+
 function startMahjong(modeKey = 'xuezhan', options = {}) {
   if (!assertCanEnter(options.currency === 'crypto' ? 'real' : 'mahjong')) return;
+  lastMultiStart = { kind: 'mj', key: modeKey, options: { ...options } };
   const t = MAHJONG_TABLES[modeKey] || MAHJONG_TABLES.xuezhan;
   const currency = options.currency || t.currency || 'ingot';
   if (getBal(currency) < t.minEntry) {
@@ -2707,6 +2782,7 @@ function startNiuniu(tableKey = 'novice', options = {}) {
 
 async function startGuanDan(tableKey = 'novice', options = {}) {
   if (!assertCanEnter(options.currency === 'crypto' ? 'real' : 'guandan')) return;
+  lastMultiStart = { kind: 'gd', key: tableKey, options: { ...options } };
   const t = GUANDAN_TABLES[tableKey] || GUANDAN_TABLES.novice;
   const currency = options.currency || t.currency || 'ingot';
   if (getBal(currency) < t.minEntry) {
@@ -2928,6 +3004,15 @@ function bindUi() {
     if (e.target instanceof Element && e.target.closest('[data-bid]')) handleDdzBidClick(e);
     else if (e.target instanceof Element && e.target.closest('[data-double]')) handleDdzDoubleClick(e);
   }, true);
+  // P0-03: 点牌桌空白处 → 已选牌全部放下（按钮 / 牌 / 菜单 / 弹层 不算空白）
+  nodes.tableView?.addEventListener('click', (e) => {
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t || !game || !selected.size || game.phase !== 'play') return;
+    if (t.closest('button, a, .playing-card, [role="dialog"], .more-menu, .ddz-result-modal, input, #handArea')) return;
+    selected = new Set();
+    hintText = '';
+    renderGame();
+  });
 
   // 链游测试区：玩法快捷锚点（滚到对应分区，而非 window 默认锚点）
   document.addEventListener('click', (e) => {
@@ -3134,6 +3219,7 @@ function bindUi() {
       if (roomMeta?.currency) currency = roomMeta.currency;
       const ddzMode = roomCard.getAttribute('data-ddz-mode') || ddzVariant || 'classic';
       selectedDdzRoomId = roomId;
+      ddzRoomUserPicked = true;
       markDdzRoomSelected(roomId);
       paintDdzFieldSelect();
       startDdzMatched(roomId, { currency, variant: ddzMode });
@@ -3320,7 +3406,7 @@ const RULES_PANELS = {
   ),
   texas: () => (
     '<p><b>人数 / 结构</b>：默认 3 人无限注（NL）· 每人 2 张底牌 + 5 张公共牌，7 选 5 比牌。</p>'
-    + '<p><b>流程</b>：盲注 → 翻前 → 翻牌 → 转牌 → 河牌 → 摊牌；可弃 / 跟 / 加 / 全下。</p>'
+    + '<p><b>流程</b>：盲注 → 翻前 → 翻牌 → 转牌 → 河牌 → 摊牌；可弃 / 跟 / 加 / 全下；短码全下不足完整加注时，已行动者暂不恢复加注权。</p>'
     + '<p><b>牌型（强→弱）</b>：皇家同花顺 › 同花顺 › 四条 › 葫芦 › 同花 › 顺子 › 三条 › 两对 › 一对 › 高牌。</p>'
     + '<p><b>边池</b>：All-in 按投入分层主池/边池，各自独立比牌分池。</p>'
     + '<p><b>金币 / 链游</b>：金币场用影子筹码；链游微盲 0.5/1、常规 1/2 等，带入 赛季积分。</p>'
@@ -3328,7 +3414,7 @@ const RULES_PANELS = {
   zhajinhua: () => (
     '<p><b>人数</b>：3 人 · 每人 3 张暗牌 · 比牌型大小。</p>'
     + '<p><b>牌型（强→弱）</b>：豹子 › 顺金 › 金花 › 顺子 › 对子 › 散牌。</p>'
-    + '<p><b>235 规则</b>：场上有豹子时，2·3·5 仅克豹子；无豹子时 235 为最小散牌。</p>'
+    + '<p><b>235 规则</b>：两人比牌时 235 仅克豹子。多人亮牌时各池独立判断，若同池既有 235 又有豹子，其余牌型优先。</p>'
     + '<p><b>操作</b>：闷牌 / 看牌（看后单注×2）/ 跟注加注 / 比牌（费用=当前单注×2）/ All-in。</p>'
     + '<p><b>边池</b>：筹码不足可 All-in，按投入拆主池与边池结算；仅剩 1 人存活则立即收池。</p>'
   ),
@@ -3342,9 +3428,9 @@ const RULES_PANELS = {
   guandan: () => (
     '<p><b>人数 / 牌副</b>：4 人 2v2 · 两副共 108 张 · 按级牌升级。</p>'
     + '<p><b>级牌 / 逢人配</b>：当前级牌点数高于 A、仅次于大小王；红心级牌为逢人配，可代除王外任意点。</p>'
-    + '<p><b>牌型</b>：单 / 对 / 三张 / 三带二 / 木板(≥3连对) / 钢板 / 顺子 / 同花顺 / 炸弹(4+) / 天王炸。</p>'
+    + '<p><b>牌型</b>：单 / 对 / 三张 / 三带二 / 三连对（恰好三对） / 钢板（恰好两组三张） / 五张顺子 / 同花顺 / 炸弹(4+) / 天王炸。</p>'
     + '<p><b>炸弹序</b>：天王炸 › 8+炸 › 7炸 › 6炸 › 同花顺 › 5炸 › 4炸 › 普通牌；同张数同花顺压普通炸。</p>'
-    + '<p><b>进贡</b>：双下双进贡、单下单进贡；进贡方共 2 大王可抗贡；收贡方还 ≤10 的牌。</p>'
+    + '<p><b>进贡</b>：双下双进贡、单下单进贡；进贡方共 2 大王可抗贡；收贡方还 10 点或以下的牌，若没有则还最小牌。</p>'
     + '<p><b>接风 / 升级</b>：出完后无人压则队友接风；双下升 3 级、1+3 升 2、1+4 升 1；打 A 须双下或 1+3 才过 A。</p>'
     + '<p><b>操作</b>：点选手牌 →「出牌」/「不出」/「提示」；金币场与链游测试区均可开局。</p>'
   ),
@@ -3352,7 +3438,7 @@ const RULES_PANELS = {
     '<p><b>人数</b>：2～7 名玩家 + 庄家 · 桌内可选人数 · 人人发牌。</p>'
     + '<p><b>点数</b>：2–10 按面值；J/Q/K=10；A=1 或 11（软点）。尽量接近 21 且不超过。</p>'
     + '<p><b>流程</b>：选人数 → 下注 → 全员各 2 张（庄家 1 明 1 暗）→ 依次行动 → 庄家亮牌补牌 → 比点。</p>'
-    + '<p><b>操作</b>：要牌 / 停牌 / 加倍 / 分牌 / 保险；其余座位 AI 自动要停。仅结算你的筹码。</p>'
+    + '<p><b>操作</b>：要牌 / 停牌 / 加倍 / 分牌 / 保险；其余座位 AI 自动要停。分牌逐手补牌，分 A 每手只补一张。分牌后的 21 按普通 21 计分。</p>'
     + '<p><b>庄家</b>：软/硬 17 均停牌（S17）；未满 17 必须要牌。</p>'
     + '<p><b>赔率</b>：普通赢 1:1；黑杰克赔 3:2；平局退注；爆牌立即负；保险赔 2:1。</p>'
   ),
@@ -3463,6 +3549,7 @@ if (typeof document !== 'undefined' && !window.__teaRulesTabGuard) {
   }, true);
 }
 
+let lastLobbyNav = { view: 'home', gameType: null };
 function setLobbyView(view = 'home', gameType = null) {
   hideRulesToast();
   // 其它游戏已下线，统一并入链游测试区
@@ -3475,6 +3562,7 @@ function setLobbyView(view = 'home', gameType = null) {
   // 切大厅页必须收桌，否则残留 #tableView 会盖住首页图标，表现为「游戏打不开」
   restoreLobbyChrome();
   lobbyView = view;
+  lastLobbyNav = { view, gameType };
   nodes.shell?.classList.toggle('lobby-view-home', view === 'home');
   nodes.shell?.classList.toggle('lobby-view-games', view === 'games');
   nodes.shell?.classList.toggle('lobby-view-rooms', view === 'rooms');
@@ -4470,12 +4558,14 @@ function bindDragSelect() {
       // Keep tiny finger jitter as tap; only range-select once it becomes a pan
       if (isTapGesture(dx, dy, 12)) return;
     }
+    // P0-03: once the finger turns into a range-select pan, stop the page / TG sheet from scrolling
+    dragMoved = true;
+    if (shouldBlockScroll({ dragActive, dragMoved }) && e.cancelable) e.preventDefault();
     const btn = fanCardAtPoint(area, touch.clientX, touch.clientY);
     if (!btn) return;
-    dragMoved = true;
     applyDragRange(dragStartIndex, Number(btn.dataset.index));
     syncPlayButtonFromSelection();
-  }, { passive: true });
+  }, { passive: false });
 
   const endDrag = () => {
     if (!dragActive) return;
@@ -4582,6 +4672,19 @@ function paintHandSelection() {
 }
 
 function updateHintFromSelection() {
+  deriveSelectionHint();
+  renderPlayFeedback();
+}
+
+function renderPlayFeedback() {
+  const node = document.getElementById('ddzPlayFeedback');
+  if (!node) return;
+  node.hidden = !canSelectHand() || trustee;
+  const text = hintText || '点选手牌，或点「提示」';
+  if (node.textContent !== text) node.textContent = text;
+}
+
+function deriveSelectionHint() {
   if (!selected.size) {
     hintText = '';
     return;
@@ -4598,7 +4701,7 @@ function updateHintFromSelection() {
     hintText = `已选：${typeLabel(parsed.type, parsed)} · 压不过上一手 · 可改选或「不出」`;
     return;
   }
-  hintText = `已选：${typeLabel(parsed.type, parsed)} ${cards.map(cardText).join(' ')} · 点「出牌」`;
+  hintText = `已选：${typeLabel(parsed.type, parsed)} · 点「出牌」`;
 }
 
 // ─── 账户 ───────────────────────────────────────────
@@ -5216,6 +5319,12 @@ function startDdzMatched(roomId, options = {}) {
     variant: options.variant || 'classic',
     currency: options.currency || room.currency || 'ingot',
   };
+  // P0-06: locked tier must not open 匹配中 — startRoom() recommends an enterable tier + toast
+  const balNow = lastMatchOpts.currency === 'crypto' ? getCrypto() : appState.ingots;
+  if (balNow < room.minEntry) {
+    startRoom(selectedDdzRoomId, { variant: lastMatchOpts.variant, currency: lastMatchOpts.currency });
+    return;
+  }
   paintDdzFieldSelect();
   markDdzRoomSelected(selectedDdzRoomId);
   showDdzMatchWaiting({
@@ -5275,7 +5384,30 @@ function paintMatchSeats(humans = 1, seats = 3) {
   });
 }
 
+/** P0-06 · matching state for the v2 匹配中 screen (pure data; legacy mask stays the source of truth). */
+let ddzMatchStartedAt = 0;
+function emitDdzMatch(state, extra = {}) {
+  try {
+    if (state === 'waiting' && !ddzMatchStartedAt) ddzMatchStartedAt = Date.now();
+    if (state === 'hide') ddzMatchStartedAt = 0;
+    const rid = lastMatchRoomId || selectedDdzRoomId || 'novice';
+    const room = ROOMS[rid] || ROOMS.novice;
+    const ids = DDZ_TIER_IDS[ddzLane] || DDZ_TIER_IDS.gold;
+    const idx = ids.indexOf(rid);
+    const v = DDZ_VARIANTS[lastMatchOpts?.variant || ddzVariant] || DDZ_VARIANTS.classic;
+    window.dispatchEvent(new CustomEvent('tp:ddz-match', {
+      detail: {
+        state, roomId: rid, tier: idx >= 0 ? (DDZ_TIER_LABEL[idx] || room.name) : (room?.name || '场次'),
+        stake: room?.stake ?? 0, minEntry: room?.minEntry ?? 0, maxEntry: room?.maxEntry ?? 0, variantLabel: v?.label || '经典玩法',
+        startedAt: ddzMatchStartedAt, maxWaitMs: TEA_RULES.match.maxWaitMs, fillName: TEA_RULES.match.fillName,
+        myName: getProfile()?.name || NAMES[0], ...extra,
+      },
+    }));
+  } catch (_) { /* skin hook only */ }
+}
+
 function showDdzMatchWaiting({ roomLabel, humans = 1, seats = 3, leftMs = 3000 } = {}) {
+  emitDdzMatch('waiting', { humans, seats, leftMs });
   const mask = document.getElementById('ddzMatchMask');
   const copy = document.getElementById('ddzMatchCopy');
   const title = document.getElementById('ddzMatchTitle') || mask?.querySelector('h2');
@@ -5306,6 +5438,7 @@ function showDdzMatchWaiting({ roomLabel, humans = 1, seats = 3, leftMs = 3000 }
 }
 
 function showDdzMatchFailure(msg) {
+  emitDdzMatch('fail', { title: ddzMatchFailureTitle(msg), copy: ddzMatchFailureCopy(msg) });
   const mask = document.getElementById('ddzMatchMask');
   const copy = document.getElementById('ddzMatchCopy');
   const title = document.getElementById('ddzMatchTitle') || mask?.querySelector('h2');
@@ -5353,6 +5486,7 @@ function startDdzLocalPlay(roomId = 'novice', options = {}) {
 }
 
 function hideDdzMatch() {
+  if (ddzMatchStartedAt) emitDdzMatch('hide');
   clearTimeout(ddzMatchTimer);
   ddzKeepOverlay = false;
   const mask = document.getElementById('ddzMatchMask');
@@ -5379,16 +5513,72 @@ function paintDdzTurnClocks(left) {
   if (nodes.turnTimer) nodes.turnTimer.textContent = txt;
   if (nodes.bidTimer) nodes.bidTimer.textContent = txt;
 }
-function armDdzTurnClock(seconds = 20) {
+function armDdzTurnClock(seconds = TEA_RULES.ddz.bidSeconds, endsAt = 0) {
   stopDdzTurnClock();
-  ddzTurnEndsAt = Date.now() + Math.max(1, Number(seconds) || 20) * 1000;
+  ddzTurnEndsAt = endsAt > 0 ? endsAt : Date.now() + Math.max(1, Number(seconds) || TEA_RULES.ddz.bidSeconds) * 1000;
   const tick = () => {
     const left = Math.max(0, Math.ceil((ddzTurnEndsAt - Date.now()) / 1000));
     paintDdzTurnClocks(left);
-    if (left <= 0) stopDdzTurnClock();
+    if (left <= 0) {
+      stopDdzTurnClock();
+      onDdzLocalTimeout();
+    }
   };
   tick();
   ddzTurnClockTimer = setInterval(tick, 250);
+}
+
+let ddzClockKey = '';
+/** true while onDdzLocalTimeout performs the auto action (so it doesn't reset the streak) */
+let ddzTimeoutActing = false;
+/** P0-04 · re-arm only when the turn identity changes (no more fixed 20s). */
+function syncDdzTurnClock() {
+  const spec = ddzClockSpec(game, TEA_RULES.ddz, { human: HUMAN });
+  if (!spec) { ddzClockKey = ''; return; }
+  if (spec.key === ddzClockKey && ddzTurnClockTimer) return;
+  ddzClockKey = spec.key;
+  armDdzTurnClock(spec.seconds, spec.endsAt || 0);
+}
+
+/** P0-04 · 本地局超时：叫分=不叫；首出=最小单；跟牌=不出；随后托管（可一键取消）。联网局由服务端处理。 */
+function onDdzLocalTimeout() {
+  if (!game || game.online || trustee) return;
+  const myBid = game.phase === 'bid' && game.bidTurn === HUMAN;
+  const myDouble = game.phase === 'double' && !(game.doubleDecided || [])[HUMAN];
+  const myPlay = game.phase === 'play' && game.currentPlayer === HUMAN;
+  if (!myBid && !myDouble && !myPlay) return;
+  // Ed: 超时先自动出/过；连续 N 次（timeoutsToTrustee，默认 2）超时才托管
+  game.timeoutStreak = (game.timeoutStreak || 0) + 1;
+  const enterTrustee = TEA_RULES.ddz.trusteeOnTimeout && game.timeoutStreak >= (TEA_RULES.ddz.timeoutsToTrustee || 2);
+  ddzTimeoutActing = true;
+  try {
+    if (myDouble) applyDouble(HUMAN, 1);
+    else {
+      const mustFollow = Boolean(myPlay && game.lastPlay && game.lastPlay.player !== HUMAN);
+      const act = timeoutAction({
+        phase: myBid ? 'bid' : 'play', hand: game.hands[HUMAN], mustFollow,
+        prevHand: prevFor(HUMAN), parseHand: parsePlayCards, canBeat: canBeatPlay,
+      });
+      if (act?.kind === 'bid') applyBid(HUMAN, 0);
+      else if (act?.kind === 'pass') applyPass(HUMAN);
+      else if (act?.kind === 'play') applyPlay(HUMAN, act.cards, parsePlayCards(act.cards));
+    }
+    if (enterTrustee && game && game.phase !== 'settle') {
+      trustee = true;
+      window.__ddzFullTrustee = true;
+      window.__ddzTimeoutTrustee = true;
+      hintText = '连续超时 · 已进入托管（可点「取消托管」）';
+    } else if (game && game.phase !== 'settle') {
+      hintText = '操作超时 · 已自动代打（再超时将托管）';
+    }
+    selected = new Set();
+    renderGame();
+    if (game && game.phase !== 'settle') scheduleAi();
+  } catch (err) {
+    console.warn('[ddz] local timeout', err);
+  } finally {
+    ddzTimeoutActing = false;
+  }
 }
 
 function cancelDdzMatch() {
@@ -5767,25 +5957,48 @@ function renderDdzRooms(variantId = ddzVariant) {
 
   if (!grid) return;
   const unit = ddzLane === 'season' ? '赛季积分' : '影子积分';
-  if (!rooms.some((r) => r.id === selectedDdzRoomId)) {
-    selectedDdzRoomId = rooms[0]?.id || 'novice';
+  // P0-06: auto-recommend (highest enterable tier that fits the balance)
+  const rec = recommendRoom(rooms, ddzLane === 'season' ? getCrypto() : appState.ingots);
+  if (!rooms.some((r) => r.id === selectedDdzRoomId) || !ddzRoomUserPicked) {
+    selectedDdzRoomId = rec.id || rooms[0]?.id || 'novice';
   }
   grid.innerHTML = rooms.map((room, idx) => {
     const label = DDZ_TIER_LABEL[idx] || room.name;
     const queue = DDZ_QUEUE[idx] || '匹配中';
     const selected = room.id === selectedDdzRoomId;
     const selCls = selected ? ' is-selected' : '';
-    const primary = idx === 1 ? ' primary-room' : '';
+    const primary = room.id === rec.id ? ' primary-room' : '';
+    const locked = (ddzLane === 'season' ? getCrypto() : appState.ingots) < room.minEntry;
     return (
-      `<button class="room-card room-card-qq p0-room${primary}${selCls}" type="button" data-game-room="doudizhu" data-room="${room.id}" data-ddz-mode="classic" aria-pressed="${selected ? 'true' : 'false'}">`
+      `<button class="room-card room-card-qq p0-room${primary}${selCls}${locked ? ' is-locked' : ''}" type="button" data-game-room="doudizhu" data-room="${room.id}" data-ddz-mode="classic" data-cg-tier="${idx}" aria-pressed="${selected ? 'true' : 'false'}">`
       + `<strong class="room-name-center">${label}</strong>`
-      + `<span class="room-meta">底分 ${room.stake} · 入场 ${format(room.minEntry)} ${unit}</span>`
+      + `<span class="room-meta">底分 ${room.stake} · ${tierNeedText(room, unit)}</span>`
       + `<span class="p0-queue">${queue}</span>`
       + `<span class="room-action">${selected ? '已选' : '进入'}</span>`
+      // chaguan-ui v2 room-card parts (hidden by legacy skin; real ROOMS data)
+      + `<span class="cg-room-base" aria-hidden="true"><small>底分</small><b>${format(room.stake)}</b></span>`
+      + `<span class="cg-room-foot" aria-hidden="true"><i class="cg-room-need">${tierNeedShort(room)}</i><i class="cg-room-on">${format(room.online || 0)} 人在线</i></span>`
+      + (room.id === rec.id ? '<span class="cg-room-tag" aria-hidden="true">推荐</span>' : '')
+      + (selected ? '<span class="cg-room-chk" aria-hidden="true"></span>' : '')
+      + `<span class="cg-room-lock" aria-hidden="true"></span>`
       + `</button>`
     );
   }).join('');
   paintDdzFieldSelect();
+  // chaguan-ui v2: 「当前金币可进 N 个场次」 hint (real balance vs real minEntry)
+  const cgHint = document.getElementById('ddzCgEnterable');
+  if (cgHint) {
+    const bal = ddzLane === 'season' ? getCrypto() : appState.ingots;
+    cgHint.textContent = String(rooms.filter((r) => bal >= r.minEntry).length);
+  }
+  const cgSel = document.getElementById('ddzCgSelected');
+  if (cgSel) {
+    const si = rooms.findIndex((r) => r.id === selectedDdzRoomId);
+    const lab = si >= 0 ? (DDZ_TIER_LABEL[si] || rooms[si].name) : '';
+    cgSel.textContent = lab ? (lab.endsWith('场') ? lab : lab + '场') : '—';
+  }
+  const coinVal = document.getElementById('ddzRoomCoinVal');
+  if (coinVal) coinVal.textContent = format(ddzLane === 'season' ? getCrypto() : appState.ingots);
 
   const hint = document.querySelector('.p0-dock-hint');
   if (hint) hint.textContent = '快速开始=联网匹配已选场次 · 人机畅玩不经匹配';
@@ -5853,6 +6066,17 @@ function startRoom(roomId, options = {}) {
 
   if (bal < room.minEntry) {
     startRoomLock = false;
+    // P0-06: locked tier → jump to the recommended enterable tier with a toast (no recharge entry in v2)
+    if (currency !== 'crypto') {
+      const ids = DDZ_TIER_IDS.gold;
+      const rec = recommendRoom(ids.map((id) => ROOMS[id]).filter(Boolean), bal);
+      if (rec.affordable && rec.id && rec.id !== room.id) {
+        selectedDdzRoomId = rec.id;
+        ddzRoomUserPicked = true;
+        try { renderDdzRooms?.(); } catch (_) { /* ignore */ }
+        try { showLobbyToast(`${room.name} 需要 ${format(room.minEntry)} 金币 · 已为你选好「${ROOMS[rec.id]?.name || rec.id}」`); } catch (_) { /* ignore */ }
+      }
+    }
     if (nodes.claimStatus) {
       nodes.claimStatus.textContent = currency === 'crypto'
         ? `${room.name} 需要 ${formatCrypto(room.minEntry)} ${CRYPTO_SYMBOL}，请先补给`
@@ -6043,6 +6267,7 @@ async function startRoomOnline(room, currency, variant = 'classic', backend = 'c
       currency,
       token: sessionToken || undefined,
       fresh: !!keepOverlay && !extra.dualRoomKey,
+      carry: currency === 'crypto' ? null : ddzCarryOf(room.id),
     });
     if (ddzMatchAborted) {
       try { await colyseusClient.leaveColyseus?.(); } catch (_) {}
@@ -6216,9 +6441,7 @@ function applyPinusRoom(room, roomMeta, currency) {
       ? {
           player: room.lastPlay.player,
           cards: safeLastCards,
-          parsed: room.lastPlay.type
-            ? { type: room.lastPlay.type, cards: safeLastCards }
-            : null,
+          parsed: parseHand(safeLastCards),
         }
       : null,
     tableActs: tableActsFromOnlineRoom(room, prevTableActs),
@@ -6243,6 +6466,20 @@ function applyPinusRoom(room, roomMeta, currency) {
     allowSuperDouble: !!prevAllowSuper,
     doubleDecided: prevDoubleDecided,
     doubleFactors: prevDoubleFactors,
+    // ── P0-01/02/04/05: server-authoritative fields (restored verbatim after a reconnect) ──
+    turn: room.turn || null,
+    serverNow: Number(room.serverNow) || 0,
+    serverRecvAt: Date.now(),
+    settleV2: room.settleV2 || null,
+    offlineSeats: Array.isArray(room.offlineSeats) ? room.offlineSeats : [false, false, false],
+    myTimeoutTrustee: !!room.myTimeoutTrustee,
+    cardCounter: room.cardCounter || null,
+    bidStarter: Number.isInteger(room.bidStarter) ? room.bidStarter : null,
+    redealCount: room.redealCount || 0,
+    rocketCount: room.rocketCount || 0,
+    springKind: room.springKind || null,
+    lastAuto: room.lastAuto || null,
+    serverRules: room.rules || null,
   };
   // 底牌未揭晓时用占位
   if (!room.bottom) {
@@ -6594,7 +6831,20 @@ function showLobby(opts = {}) {
   stopDdzTurnClock();
   restoreLobbyChrome();
   renderAccount();
-  setLobbyView('home');
+  // P0-07: keep the lobby tab/page the player came from (游戏 Tab: home or that game's 场次页)
+  const back = lobbyReturnTarget(lastLobbyNav);
+  setLobbyView(back.view, back.gameType);
+}
+
+/** P0-07 · 换桌：离开当前桌（结算后无惩罚）→ 同场次重新匹配新桌。 */
+function changeTable() {
+  const rid = game?.roomId || 'novice';
+  const variant = game?.variant;
+  hideDdzResultModal();
+  try { if (game?.online) colyseusClient.leaveColyseus?.(); } catch (_) {}
+  game = null;
+  stopDdzTurnClock();
+  startRoom(rid, variant ? { variant } : {});
 }
 
 // ─── 叫分（JJ：只能叫更高分或放弃；3 分直接当地主） ───
@@ -6616,6 +6866,7 @@ function onBid(score) {
 }
 
 function applyBid(player, score) {
+  if (player === HUMAN && !ddzTimeoutActing && game) game.timeoutStreak = 0; // 本人亲自操作 → 连续超时计数清零
   let s = Number(score) || 0;
   // JJ：后叫只能更高，否则视为不叫
   if (s > 0 && s <= game.currentBid) {
@@ -6637,8 +6888,29 @@ function applyBid(player, score) {
 
   // 叫 3 分立即结束；或三人叫完 → 底牌 + 加倍或直接出牌
   if (s === 3 || game.bidCount >= 3) {
+    if (game.landlord < 0 && TEA_RULES.ddz.allPassPolicy === 'redeal') {
+      // P0-01: 全不叫 → 重发；超过 maxRedeals → 流局（0 分）
+      const rc = (game.redealCount || 0) + 1;
+      if (rc > TEA_RULES.ddz.maxRedeals) {
+        // Ed: 重发 maxRedeals(2) 次仍无人叫 → 第一个叫分的人当地主、底分 1（allPassFinal=starter_landlord）；'draw' 仍可配置为流局
+        if (TEA_RULES.ddz.allPassFinal === 'draw') {
+          settleDraw('all_pass_abandon');
+          return true;
+        }
+        game.allPassForced = true;
+        game.redealCount = rc - 1;
+      } else {
+      const meta = ROOMS[game.roomId] || { id: game.roomId, name: game.roomName, stake: game.stake, unit: game.unit };
+      const cur = game.currency;
+      const variant = game.variant;
+      startRoomLocal(meta, cur, variant);
+      game.redealCount = rc;
+      hintText = `三家都不叫 · 重新发牌（第 ${rc} 次）`;
+      return true;
+      }
+    }
     if (game.landlord < 0) {
-      // 全不叫：开始叫分的人当地主，底分 1（JJ 帮助中心口径）
+      // 全不叫：开始叫分的人当地主，底分 1（JJ 帮助中心口径 · TEA_RULES.ddz.allPassPolicy=starter_landlord）
       game.landlord = Number.isInteger(game.bidStarter) ? game.bidStarter : 0;
       game.currentBid = 1;
     }
@@ -6691,6 +6963,7 @@ function onDouble(factor) {
 }
 
 function applyDouble(player, factor) {
+  if (player === HUMAN && !ddzTimeoutActing && game) game.timeoutStreak = 0; // 本人亲自操作 → 连续超时计数清零
   if (!game || game.phase !== 'double') return false;
   if (game.doubleDecided[player]) return false;
   let f = Number(factor) || 1;
@@ -6739,39 +7012,12 @@ function onPlay() {
   }
 
   const prev = prevFor(HUMAN);
-  let cards = game.hands[HUMAN].filter((c) => selected.has(String(c.id)) || selected.has(c.id));
+  const cards = game.hands[HUMAN].filter((c) => selected.has(String(c.id)) || selected.has(c.id));
 
-  // 未选牌：自动用提示；若压不住则引导「不出」
   if (!cards.length) {
-    if (game.online) {
-      pinusSync(async () => {
-        const net = getOnlineNet();
-        const h = await net.ddzHint();
-        if (h?.cards?.length) {
-          selected = new Set(h.cards.map((c) => String(c.id)));
-          return net.ddzPlay([...selected]);
-        }
-        if (game.lastPlay && game.lastPlay.player !== HUMAN) {
-          return net.ddzPass();
-        }
-        throw new Error('请选手牌后出牌');
-      });
-      return;
-    }
-    const hint = getPlayHint(game.hands[HUMAN], prev);
-    if (hint?.cards?.length) {
-      cards = hint.cards;
-      selected = new Set(cards.map((c) => String(c.id)));
-      paintHandSelection();
-    } else if (prev) {
-      hintText = '没有能压的牌，已为你点「不出」';
-      onPass(true);
-      return;
-    } else {
-      hintText = '请先点选手牌（或拖选），再点「出牌」；也可点「提示」';
-      renderGame();
-      return;
-    }
+    hintText = '先点选手牌，或点「提示」';
+    renderGame();
+    return;
   }
 
   // play9v3f: validate locally before online send (illegal A+10 must not look playable / silently fail)
@@ -6848,8 +7094,27 @@ function onPass(auto = false) {
   scheduleAi();
 }
 
+let ddzHintState = null;
 function onHint() {
   if (!game || game.phase !== 'play' || game.currentPlayer !== HUMAN) return;
+  if (game.online && game.variant !== 'laizi') {
+    // P0-03: online hint cycles client-side over the authoritative hand/lastPlay (no extra round-trip)
+    const prevCards = game.lastPlay && game.lastPlay.player !== HUMAN ? game.lastPlay.cards : null;
+    const prevParsed = prevCards?.length ? parsePlayCards(prevCards) : null;
+    const r = nextHint(ddzHintState, { hand: game.hands[HUMAN], prev: prevParsed, findBeatingHands, key: hintKey(game.hands[HUMAN], prevCards) });
+    ddzHintState = r.state;
+    if (r.cards) {
+      selected = new Set(r.cards.map((c) => String(c.id)));
+      hintText = `提示 ${r.index + 1}/${r.total}：已选 ${r.cards.length} 张 · 再点「出牌」/「提示」换一组`;
+    } else {
+      selected = new Set();
+      hintText = '没有能压的牌，请点「不出」';
+      nodes.passButton?.classList.add('pulse-hint');
+      setTimeout(() => nodes.passButton?.classList.remove('pulse-hint'), 1200);
+    }
+    renderGame();
+    return;
+  }
   if (game.online) {
     pinusSync(async () => {
       const data = await getOnlineNet().ddzHint();
@@ -6866,7 +7131,18 @@ function onHint() {
     return;
   }
   const prev = prevFor(HUMAN);
-  const hint = getPlayHint(game.hands[HUMAN], prev);
+  // P0-03: 提示循环（小→大，炸弹最后，末尾回到第一组）；癞子玩法沿用原单次提示
+  let hint = null;
+  if (game.variant !== 'laizi') {
+    const r = nextHint(ddzHintState, {
+      hand: game.hands[HUMAN], prev, findBeatingHands,
+      key: hintKey(game.hands[HUMAN], game.lastPlay && game.lastPlay.player !== HUMAN ? game.lastPlay.cards : null),
+    });
+    ddzHintState = r.state;
+    hint = r.cards ? { cards: r.cards, type: r.type, _cycle: `${r.index + 1}/${r.total}` } : null;
+  } else {
+    hint = getPlayHint(game.hands[HUMAN], prev);
+  }
   if (!hint?.cards?.length) {
     selected = new Set();
     hintText = prev ? '没有能压的牌，请点「不出」' : '没有提示，请手动点选任意合法牌型';
@@ -6877,7 +7153,7 @@ function onHint() {
     return;
   }
   selected = new Set(hint.cards.map((c) => String(c.id)));
-  hintText = `提示：${typeLabel(hint.type, hint)} ${hint.cards.map(cardText).join(' ')} · 再点「出牌」`;
+  hintText = `提示${hint._cycle ? ` ${hint._cycle}` : ''}：${typeLabel(hint.type, hint)} ${hint.cards.map(cardText).join(' ')} · 再点「出牌」/「提示」换一组`;
   renderGame();
   nodes.playButton?.classList.add('pulse-hint');
   setTimeout(() => nodes.playButton?.classList.remove('pulse-hint'), 1200);
@@ -6910,6 +7186,7 @@ function onToggleTrustee() {
     return;
   }
   trustee = !trustee;
+  if (!trustee) { window.__ddzTimeoutTrustee = false; if (game) game.timeoutStreak = 0; }
   hintText = trustee ? '已托管（系统代打）' : '已取消托管';
   // play9fin2b: persist DDZ full trustee across soft park / reconnect
   window.__ddzFullTrustee = trustee;
@@ -6933,10 +7210,11 @@ function onToggleTrustee() {
     });
     return;
   }
-  if (trustee) scheduleAi();
+  scheduleAi();
 }
 
 function applyPlay(player, cards, parsed) {
+  if (player === HUMAN && !ddzTimeoutActing && game) game.timeoutStreak = 0; // 本人亲自操作 → 连续超时计数清零
   const ids = new Set(cards.map((c) => c.id));
   const isLead = !game.lastPlay;
   if (isLead) game.tableActs = [null, null, null];
@@ -6961,6 +7239,7 @@ function applyPlay(player, cards, parsed) {
     game.multiplier *= 2;
     if (game.bombExtra) game.multiplier *= (1 + game.bombExtra);
     game.bombCount += 1;
+    if (parsed.type === HandType.ROCKET) game.rocketCount = (game.rocketCount || 0) + 1;
   }
 
   if (game.hands[player].length === 0) {
@@ -6971,6 +7250,7 @@ function applyPlay(player, cards, parsed) {
 }
 
 function applyPass(player) {
+  if (player === HUMAN && !ddzTimeoutActing && game) game.timeoutStreak = 0; // 本人亲自操作 → 连续超时计数清零
   game.passCount += 1;
   game.tableActs[player] = { kind: 'pass' };
   if (game.passCount >= 2) {
@@ -6988,6 +7268,24 @@ function applyPass(player) {
   } else {
     game.currentPlayer = (player + 1) % 3;
   }
+}
+
+/** P0-01 · 流局（全不叫重发超过上限）：0 分结算，不扣筹码。 */
+function settleDraw(reason = 'all_pass_abandon') {
+  if (!game || game.settled) return;
+  game.settled = true;
+  game.phase = 'settle';
+  game.winner = -1;
+  game.landlord = Number.isInteger(game.bidStarter) ? game.bidStarter : 0;
+  game.landlordWin = false;
+  game.scores = [0, 0, 0];
+  game.score = 0;
+  game.spring = false;
+  game.settleV2 = { version: 2, draw: true, reason, deltas: [0, 0, 0], items: [], untriggered: [], formulas: ['', '', ''], roomBase: (game.stake || 0) * (game.unit || 1), redeals: game.redealCount || 0 };
+  hintText = '三家都不叫 · 本局流局（不计输赢）';
+  trustee = false;
+  ddzSettleShown = false;
+  queueMicrotask(() => showDdzResultModal());
 }
 
 function settle(winner) {
@@ -7024,6 +7322,31 @@ function settle(winner) {
     } else {
       scores[li] -= line;
       scores[fi] += line;
+    }
+  }
+  // P0-02: 茶馆落地公式 v2（倍数明细 / 封顶 / 积分最小化）— 经典口径；连炸额外系数玩法保持旧算法
+  game.settleV2 = null;
+  if (!game.bombExtra && (game.currency || 'ingot') !== 'crypto') {
+    try {
+      const rockets = game.rocketCount || 0;
+      const v2 = computeDdzSettlementV2({
+        landlord: li,
+        landlordWin,
+        roomBase: (game.stake || 0) * (game.unit || 1),
+        bid: game.currentBid || 1,
+        bombs: Math.max(0, (game.bombCount || 0) - rockets),
+        rockets,
+        spring: spring && landlordWin,
+        antiSpring: spring && !landlordWin,
+        landlordDouble: factors[li] || 1,
+        farmerDoubles: factors,
+        capMultiple: ddzCapMultiple(TEA_RULES, game.roomId),
+        carry: [0, 1, 2].map((i) => (i === HUMAN ? ddzCarryOf(game.roomId) : (TEA_RULES.ddz.aiCarry > 0 ? TEA_RULES.ddz.aiCarry : null))),
+      });
+      game.settleV2 = v2;
+      for (let i = 0; i < 3; i++) scores[i] = v2.deltas[i];
+    } catch (err) {
+      console.warn('[ddz] settle v2 failed, legacy scores kept', err);
     }
   }
   const score = scores[HUMAN];
@@ -7186,6 +7509,44 @@ function renderJjSettleHud() {
   }
 }
 
+/**
+ * chaguan-ui v2: read-only settle snapshot for the v2 settlement skin.
+ * Pure read of the existing game state — no rule / scoring changes.
+ */
+function ddzSettleSnapshot() {
+  if (!game || game.phase !== 'settle') return null;
+  const scores = game.scores || [game.score || 0, 0, 0];
+  return {
+    me: HUMAN,
+    names: [0, 1, 2].map((i) => NAMES[i] || ''),
+    landlord: game.landlord,
+    landlordWin: !!game.landlordWin,
+    winner: game.winner,
+    scores: [0, 1, 2].map((i) => Number(scores[i]) || 0),
+    remain: [0, 1, 2].map((i) => (game.hands?.[i] || []).map((c) => ({ t: cardText(c), red: !!isRed(c) }))),
+    stake: game.stake || 0,
+    multiplier: game.multiplier || 1,
+    bid: game.currentBid || 0,
+    bombCount: game.bombCount || 0,
+    spring: !!game.spring,
+    doubleProduct: game.doubleProduct || 1,
+    currency: game.currency || 'ingot',
+    online: !!game.online,
+    // P0-02: authoritative breakdown (server settleV2 online; shared engine locally)
+    settleV2: game.settleV2 || null,
+    roomName: game.roomName || '',
+    myCoins: (game.currency || 'ingot') === 'crypto' ? getCrypto() : (Number(appState.ingots) || 0),
+    tableKind: 'ddz',
+  };
+}
+
+function emitDdzSettle(kind) {
+  try {
+    const detail = kind === 'show' ? ddzSettleSnapshot() : null;
+    window.dispatchEvent(new CustomEvent(kind === 'show' ? 'tp:ddz-settle' : 'tp:ddz-settle-hide', { detail }));
+  } catch (_) { /* skin hook must never break settle */ }
+}
+
 function showDdzResultModal() {
   if (!game || game.phase !== 'settle' || !nodes.ddzModal || ddzSettleShown) return;
   ddzSettleShown = true;
@@ -7201,8 +7562,10 @@ function showDdzResultModal() {
   }
   const settleAd = document.getElementById('ddzSettleAd');
   if (settleAd) {
-    settleAd.hidden = false;
-    settleAd.removeAttribute('hidden');
+    // Ed: 广告只做牌桌中央水印与牌背；结算页不弹广告（ads.settlementSlot 默认 'off'，槽位元素保留）
+    const showSettleAd = TEA_RULES.ads?.settlementSlot === 'on';
+    settleAd.hidden = !showSettleAd;
+    if (showSettleAd) settleAd.removeAttribute('hidden'); else settleAd.setAttribute('hidden', '');
   }
 
   const winnerName = NAMES[game.winner] || '—';
@@ -7260,10 +7623,12 @@ function showDdzResultModal() {
   nodes.ddzModal.hidden = false;
   nodes.ddzModal.removeAttribute('hidden');
   nodes.ddzModal.classList.add('is-open');
+  emitDdzSettle('show');
 }
 
 function hideDdzResultModal() {
   ddzSettleShown = false;
+  emitDdzSettle('hide');
   if (!nodes.ddzModal) return;
   nodes.ddzModal.hidden = true;
   nodes.ddzModal.setAttribute('hidden', '');
@@ -7305,11 +7670,11 @@ function scheduleAi() {
   // 联网局：AI/托管在 Colyseus 服务端驱动，前端禁止纯客户端代打 (play9fin3b)
   if (game.online) return;
   if (game.phase === 'bid' && game.bidTurn === HUMAN) {
-    if (trustee) aiTimer = setTimeout(() => onBid(safeAiBid(HUMAN)), 320);
+    if (trustee) aiTimer = setTimeout(autoHuman, 320);
     return;
   }
   if (game.phase === 'double' && !game.doubleDecided[HUMAN]) {
-    if (trustee) aiTimer = setTimeout(() => onDouble(safeAiDouble(HUMAN)), 320);
+    if (trustee) aiTimer = setTimeout(autoHuman, 320);
     return;
   }
   if (game.phase === 'play' && game.currentPlayer === HUMAN) {
@@ -7416,30 +7781,60 @@ function aiPlaySeat(seat) {
 function autoHuman() {
   if (!game || game.phase === 'settle') return;
   if (game.phase === 'bid' && game.bidTurn === HUMAN) {
-    onBid(safeAiBid(HUMAN));
-    return;
-  }
-  if (game.phase === 'double' && !game.doubleDecided[HUMAN]) {
-    onDouble(safeAiDouble(HUMAN));
-    return;
-  }
-  if (game.phase === 'play' && game.currentPlayer === HUMAN) {
-    const prev = prevFor(HUMAN);
-    const hint = getPlayHint(game.hands[HUMAN], prev);
-    if (!hint?.cards?.length) {
-      if (prev) onPass(true);
-      return;
+    onBid(0);
+  } else if (game.phase === 'double' && !game.doubleDecided[HUMAN]) {
+    onDouble(1);
+  } else if (canSelectHand()) {
+    const previous = prevFor(HUMAN);
+    const cards = chooseTrusteeCards(game.hands[HUMAN], previous, (chosen, target) => {
+      const parsed = parsePlayCards(chosen);
+      return Boolean(parsed && canBeatPlay(target, parsed));
+    });
+    if (cards.length) {
+      selected = new Set(cards.map((card) => String(card.id)));
+      onPlay();
+    } else if (previous) {
+      onPass(true);
     }
-    selected = new Set(hint.cards.map((c) => String(c.id)));
-    onPlay();
   }
 }
 
 // ─── 渲染 ───────────────────────────────────────────
+/** P0 · lightweight state event for the v2 skin layer (bidding pill / bubbles / reconnect banners). */
+function emitDdzState() {
+  try {
+    if (!game) return;
+    const names = (game.names && game.names.length ? game.names : NAMES).slice(0, 3);
+    const hi = game.currentBid > 0 && game.landlord >= 0 ? game.landlord : -1;
+    window.dispatchEvent(new CustomEvent('tp:ddz-state', {
+      detail: {
+        phase: game.phase,
+        online: !!game.online,
+        names,
+        currentBid: game.currentBid || 0,
+        highBidder: hi,
+        bidTurn: game.bidTurn,
+        bidScores: (game.bidScores || [null, null, null]).slice(0, 3),
+        bidStarter: Number.isInteger(game.bidStarter) ? game.bidStarter : null,
+        redealCount: game.redealCount || 0,
+        landlord: game.landlord,
+        multiplier: game.multiplier || 1,
+        myTurn: (game.phase === 'bid' && game.bidTurn === HUMAN) || (game.phase === 'play' && game.currentPlayer === HUMAN),
+        trustee: !!trustee,
+        timeoutTrustee: !!(game.online ? game.myTimeoutTrustee : window.__ddzTimeoutTrustee),
+        offlineSeats: (game.offlineSeats || [false, false, false]).slice(0, 3),
+        turnEndsAt: ddzTurnEndsAt || 0,
+        rules: { bidSeconds: TEA_RULES.ddz.bidSeconds, playSeconds: TEA_RULES.ddz.playSeconds, trusteeAfterMs: TEA_RULES.reconnect.trusteeAfterMs, bannerSeconds: TEA_RULES.reconnect.bannerSeconds, timeoutsToTrustee: TEA_RULES.ddz.timeoutsToTrustee, leadSeconds: TEA_RULES.ddz.leadSeconds, restoredBannerMs: TEA_RULES.reconnect.restoredBannerMs, ...(game.serverRules || {}) },
+      },
+    }));
+  } catch (_) { /* skin hook must never break render */ }
+}
+
 function renderGame() {
   if (!game) return;
   try {
     _renderGameBody();
+    emitDdzState();
   } catch (err) {
     console.error('[tea-parlor] renderGame failed', err);
     try { applyTelegramSafeArea(); } catch (_) {}
@@ -7552,6 +7947,7 @@ function _renderGameBody() {
   pinP0ActionBar(nodes.bidControls);
   pinP0ActionBar(nodes.doubleControls);
   pinP0ActionBar(nodes.playControls);
+  renderPlayFeedback();
   const selfSlot = document.querySelector('#tableView .self-slot');
   const bottomBar = document.querySelector('#tableView .qq-bottom-bar');
   if (selfSlot) selfSlot.style.removeProperty('bottom');
@@ -7582,9 +7978,29 @@ function _renderGameBody() {
   }
 
   const canPass = Boolean(myPlay && game.lastPlay && game.lastPlay.player !== HUMAN);
+  const actState = ddzActionState({ myPlay, isLead: Boolean(myPlay && !canPass), selectionLegal: Boolean(myPlay && selectionPlayState().allowPlay) });
   if (nodes.passButton) {
-    nodes.passButton.disabled = !canPass;
+    nodes.passButton.disabled = !actState.passEnabled;
+    // P0-03: 首出（自由出牌）不显示「不出」
+    nodes.passButton.hidden = myPlay && !actState.showPass;
     nodes.passButton.classList.toggle('is-recommended', canPass && !selected.size);
+  }
+  // P0-04: 剩最后 1 张且能出 → 自动出（本地；联网由服务端代出）
+  if (myPlay && !game.online && TEA_RULES.ddz.autoPlayLastCard && game.hands[HUMAN]?.length === 1 && !game._autoLastArmed) {
+    const prevH = prevFor(HUMAN);
+    const auto = autoLastCard({ hand: game.hands[HUMAN], prevHand: prevH, parseHand: parsePlayCards, canBeat: canBeatPlay });
+    if (auto) {
+      game._autoLastArmed = true;
+      const g0 = game;
+      setTimeout(() => {
+        if (game !== g0 || game.phase !== 'play' || game.currentPlayer !== HUMAN) return;
+        applyPlay(HUMAN, auto.cards, parsePlayCards(auto.cards));
+        hintText = '最后一张 · 已自动出牌';
+        selected = new Set();
+        renderGame();
+        if (game.phase !== 'settle') scheduleAi();
+      }, 450);
+    }
   }
   if (nodes.playButton) {
     // play9v3f: illegal selection stays grey; only legal (and beatable) lights up
@@ -7598,9 +8014,10 @@ function _renderGameBody() {
   if (nodes.turnTimer || nodes.bidTimer) {
     const showClock = myPlay || myBid || myDouble;
     if (showClock) {
-      if (!ddzTurnEndsAt || ddzTurnEndsAt < Date.now()) armDdzTurnClock(20);
+      // P0-04: per-turn clock from central rules (local) / server deadline (online)
+      syncDdzTurnClock();
       const left = Math.max(0, Math.ceil((ddzTurnEndsAt - Date.now()) / 1000));
-      paintDdzTurnClocks(left || 20);
+      paintDdzTurnClocks(left);
     } else {
       stopDdzTurnClock();
       paintDdzTurnClocks('');

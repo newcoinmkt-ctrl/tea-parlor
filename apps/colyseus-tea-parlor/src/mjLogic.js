@@ -5,6 +5,8 @@
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
+import { teaRulesFromEnv } from '../../../packages/common/src/tea-rules.js';
+import { syncClock, onClockTimeout } from './turnClock.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let eng = null;
@@ -29,6 +31,7 @@ export class MjTable {
     this.roomKey = opts.roomKey || 'tuidaohu';
     this.mode = opts.mode || 'xuezhan';
     this.now = typeof opts.now === 'function' ? opts.now : () => Date.now();
+    this.rules = opts.rules || teaRulesFromEnv();
     this.matchMs = opts.matchMs ?? MJ_MATCH_MS;
     this.minHumansBeforeAi = opts.minHumansBeforeAi ?? MJ_DUAL_MIN_HUMANS;
     this.phase = 'match'; // match | play | settle
@@ -125,6 +128,7 @@ export class MjTable {
     if (s.kind !== 'human') return false;
     const want = !!on;
     s.fullTrustee = want;
+    if (!want) { s.timeoutTrustee = false; s.timeoutStreak = 0; }
     s.trustee = want;
     if (want) s.connected = true;
     if (want) this._driveAi();
@@ -190,11 +194,12 @@ export class MjTable {
       const cur = this.table.currentPlayer;
       const seat = this.seats[cur];
       // play9fin3a: AI seats OR human full/soft trustee → server auto-plays
-      const auto = seat && (seat.kind === 'ai' || seat.trustee);
+      const auto = seat && (seat.kind === 'ai' || seat.trustee || seat.oneShot);
       if (!seat || !auto) break;
       const hand = this.table.hands[cur];
       const tile = this._pickAiDiscard(hand);
       if (!tile) break;
+      if (seat.oneShot) seat.oneShot = false;
       const r = E.discardTile(this.table, cur, tile.id || tile);
       if (!r?.ok) break;
       // other AI auto-pass claims
@@ -219,6 +224,7 @@ export class MjTable {
     if (this.table.currentPlayer !== seat) throw new Error('not_your_turn');
     const r = eng.discardTile(this.table, seat, tileId);
     if (!r?.ok) throw new Error(r?.reason || 'discard_fail');
+    if (this.seats[seat]) this.seats[seat].timeoutStreak = 0;
     this._afterHuman();
   }
 
@@ -234,6 +240,7 @@ export class MjTable {
     else if (action === 'hu') r = E.applyHu(this.table, seat, { fromDiscard: true });
     else r = E.passClaimsAndNext(this.table);
     if (r && r.ok === false) throw new Error(r.reason || 'call_fail');
+    if (this.seats[seat]) this.seats[seat].timeoutStreak = 0;
     this._afterHuman();
   }
 
@@ -265,6 +272,24 @@ export class MjTable {
     };
   }
 
+  /** P0-04 turn identity for the server clock */
+  currentTurn() {
+    if (this.phase !== 'play' || !this.table) return null;
+    const cur = this.table.currentPlayer;
+    return { seat: cur, key: `mj:${cur}:${this.table.wall?.length || 0}:${this.table.hands?.[cur]?.length || 0}` };
+  }
+
+  isWaitingHuman(seat) {
+    const s = this.seats[seat];
+    return Boolean(s && s.kind === 'human' && s.connected !== false && !s.trustee);
+  }
+
+  syncTurnClock() { return syncClock(this, this.rules.mj.playSeconds); }
+
+  onTurnTimeout(key) { return onClockTimeout(this, key, this.rules.mj.trusteeOnTimeout, this.rules.mj.timeoutsToTrustee); }
+
+  driveTimeout() { this._driveAi(); }
+
   publicState(uid) {
     const seat = this.seatOf(uid);
     const names = this.seats.map((s) => s?.name || '空位');
@@ -286,6 +311,11 @@ export class MjTable {
       } : null)),
       myTrustee: seat >= 0 ? !!this.seats[seat]?.trustee : false,
       myFullTrustee: seat >= 0 ? !!this.seats[seat]?.fullTrustee : false,
+      myTimeoutTrustee: seat >= 0 ? !!this.seats[seat]?.timeoutTrustee : false,
+      turn: (() => { const t = this.syncTurnClock(); return t ? { seat: t.seat, seconds: t.seconds, deadline: t.deadline } : null; })(),
+      serverNow: this.now(),
+      offlineSeats: this.seats.map((x) => Boolean(x && x.kind === 'human' && !x.connected)),
+      rules: { playSeconds: this.rules.mj.playSeconds, trusteeAfterMs: this.rules.reconnect.trusteeAfterMs, bannerSeconds: this.rules.reconnect.bannerSeconds, forfeitAfterMs: this.rules.reconnect.forfeitAfterMs },
     };
     if (this.phase === 'match' || !this.table) {
       return { ...base, status: '匹配中，等待同桌' };

@@ -60,6 +60,7 @@ export function createZhajinhuaUI(options = {}) {
   };
 
   const exitToLobby = (e) => {
+    if (root.dataset.game !== 'zhajinhua') return;
     e?.preventDefault?.();
     e?.stopPropagation?.();
     stopAi();
@@ -72,12 +73,14 @@ export function createZhajinhuaUI(options = {}) {
   el.lobby?.addEventListener('click', exitToLobby);
   el.modalLobby?.addEventListener('click', exitToLobby);
   el.again?.addEventListener('click', (e) => {
+    if (root.dataset.game !== 'zhajinhua') return;
     e.preventDefault();
     e.stopPropagation();
     hideResult();
     start();
   });
   el.modalAgain?.addEventListener('click', (e) => {
+    if (root.dataset.game !== 'zhajinhua') return;
     e.preventDefault();
     e.stopPropagation();
     hideResult();
@@ -85,6 +88,7 @@ export function createZhajinhuaUI(options = {}) {
   });
   el.modal?.querySelectorAll('[data-mg-result-dismiss]').forEach((n) => {
     n.addEventListener('click', (e) => {
+      if (root.dataset.game !== 'zhajinhua') return;
       e.preventDefault();
       hideResult();
     });

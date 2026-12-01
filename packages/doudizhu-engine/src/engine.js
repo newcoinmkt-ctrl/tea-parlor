@@ -31,6 +31,12 @@ export class DoudizhuEngine {
     this.playerNames = options.playerNames || ['玩家', '上家', '下家'];
     this.humanIndex = options.humanIndex ?? 0;
     this.baseRoomScore = options.baseRoomScore ?? 1; // 房间底注系数
+    /** P0-01: 'starter_landlord' | 'redeal'; maxRedeals 后仍全不叫 → 流局 */
+    this.allPassPolicy = options.allPassPolicy === 'redeal' ? 'redeal' : 'starter_landlord';
+    this.maxRedeals = Number.isInteger(options.maxRedeals) ? options.maxRedeals : 2;
+    /** 重发用尽后仍全不叫：'starter_landlord'（首叫者 1 分地主，默认）| 'draw'（流局） */
+    this.allPassFinal = options.allPassFinal === 'draw' ? 'draw' : 'starter_landlord';
+    this.redealCount = 0;
     this.resetMatch();
     this.listeners = new Set();
   }
@@ -59,6 +65,8 @@ export class DoudizhuEngine {
     this.baseScore = 1;
     this.multiplier = 1;
     this.bombCount = 0;
+    this.rocketCount = 0;
+    this.springKind = null;
     this.currentPlayer = 0;
     this.lastPlay = null; // { player, hand: parseResult }
     this.passCount = 0;
@@ -100,6 +108,12 @@ export class DoudizhuEngine {
       humanIndex: this.humanIndex,
       winnerSide: this.winnerSide,
       spring: this.spring,
+      springKind: this.springKind,
+      rocketCount: this.rocketCount,
+      redealCount: this.redealCount,
+      bidStarter: this.bidStarter,
+      turnPlayCount: (this.turnPlayCount || []).slice(),
+      playedCards: (this.playedByPlayer || []).flat().map((c) => ({ ...c })),
       settlement: this.settlement,
       isHumanTurn: this.isHumanTurn(),
       canPass: this.canPass(),
@@ -122,6 +136,7 @@ export class DoudizhuEngine {
   /** 开始新局 */
   startGame(options = {}) {
     this.resetMatch();
+    this.redealCount = Number.isInteger(options._redealCount) ? options._redealCount : 0;
     this.phase = Phase.DEAL;
     const customDeck = Array.isArray(options.deck);
     const deck = customDeck ? options.deck.slice() : riffleShuffle(createDeck());
@@ -137,8 +152,12 @@ export class DoudizhuEngine {
       throw new Error('invalid_bid_starter');
     }
     this.bidTurn = this.bidStarter;
-    this.biddingState = createBiddingState({ starter: this.bidStarter });
+    // 全不叫：先重发（≤maxRedeals 次）；用尽后本副牌改为「首叫者 1 分当地主」（或 draw 流局）
+    const exhausted = this.allPassPolicy === 'redeal' && this.redealCount >= this.maxRedeals;
+    const policy = this.allPassPolicy === 'redeal' && !(exhausted && this.allPassFinal === 'starter_landlord') ? 'redeal' : 'starter_landlord';
+    this.biddingState = createBiddingState({ starter: this.bidStarter, allPassPolicy: policy });
     this.bidScores = this.biddingState.bidScores.map((score) => score ?? 0);
+    this._lastStartOptions = options;
     this.phase = Phase.BID;
     this.emit('deal', {});
     this.emit('phase', { phase: Phase.BID });
@@ -159,6 +178,10 @@ export class DoudizhuEngine {
     this.emit('bid', { player, score });
 
     if (this.biddingState.finished) {
+      if (this.biddingState.reason === 'all_pass_redeal') {
+        this.handleAllPassRedeal();
+        return true;
+      }
       this.finishBid();
       return true;
     }
@@ -168,6 +191,25 @@ export class DoudizhuEngine {
     this.emit('turn', { phase: Phase.BID, player: this.bidTurn });
     this.scheduleAI();
     return true;
+  }
+
+  /** P0-01 · 全不叫重发；超过 maxRedeals → 流局（0 分结算） */
+  handleAllPassRedeal() {
+    this.redealCount += 1;
+    // (allPassFinal='starter_landlord' never reaches here after exhaustion; 'draw' → 流局)
+    if (this.redealCount > this.maxRedeals) {
+      this.settlement = Object.freeze({
+        draw: true, reason: 'all_pass_abandon', scores: [0, 0, 0], rawScores: [0, 0, 0],
+        winnerIndex: -1, landlordIndex: -1, multiplier: 1, bombCount: 0, spring: false,
+      });
+      this.phase = Phase.SETTLE;
+      this.emit('settle', this.settlement);
+      return;
+    }
+    const keep = this.redealCount;
+    this.emit('redeal', { count: keep });
+    this.startGame({ _redealCount: keep });
+    this.redealCount = keep;
   }
 
   finishBid() {
@@ -234,6 +276,7 @@ export class DoudizhuEngine {
     if (parsed.type === HandType.BOMB || parsed.type === HandType.ROCKET) {
       this.multiplier *= 2;
       this.bombCount++;
+      if (parsed.type === HandType.ROCKET) this.rocketCount++;
       this.emit('bomb', { player, type: parsed.type, multiplier: this.multiplier });
     }
 
@@ -295,6 +338,7 @@ export class DoudizhuEngine {
       turnPlayCount: this.turnPlayCount,
     });
     if (this.spring) this.multiplier *= 2;
+    this.springKind = this.spring ? (isLandlordWin ? 'spring' : 'antiSpring') : null;
 
     this.settlement = calculateSettlement({
       landlordIndex: this.landlordIndex,

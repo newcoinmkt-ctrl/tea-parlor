@@ -7,8 +7,7 @@
  * 统计 currentHand 全胜 / 平局 / 落败频率。
  */
 
-import { createDeck52 } from './card.js';
-import { compareHands, isLeopard } from './hand-types.js';
+import { showdownScores } from './hand-types.js';
 import { fisherYatesShuffle } from './fair-shuffle.js';
 
 /**
@@ -57,45 +56,9 @@ function simulateOnce(myHand, remaining, opponents, random) {
     oppHands.push([shuffled[idx++], shuffled[idx++], shuffled[idx++]]);
   }
 
-  // 是否存在豹子（我或对手）
-  const allHands = [myHand, ...oppHands];
-  const hasLeo = allHands.some((h) => isLeopard(h));
-
-  let bestVs = 0; // 相对最强对手：我赢>0
-  let anyLose = false;
-  let allTieOrWin = true;
-  let pureTieAll = true;
-
-  for (const oh of oppHands) {
-    const cmp = compareHands(myHand, oh, hasLeo);
-    if (cmp < 0) {
-      anyLose = true;
-      allTieOrWin = false;
-      pureTieAll = false;
-      break;
-    }
-    if (cmp > 0) {
-      pureTieAll = false;
-      bestVs = Math.max(bestVs, cmp);
-    }
-    // cmp===0 平
-  }
-
-  if (anyLose) return 'lose';
-  // 对所有对手不败
-  if (pureTieAll && opponents > 0) return 'tie';
-  // 至少赢一人且无人赢我 → 视为独赢（多人桌「最大」）
-  // 若与某人平且赢其他人：炸金花通常平局规则复杂，记为 tie 份额
-  const ties = oppHands.filter((oh) => compareHands(myHand, oh, hasLeo) === 0).length;
-  const wins = oppHands.filter((oh) => compareHands(myHand, oh, hasLeo) > 0).length;
-  if (ties > 0 && wins + ties === opponents) {
-    // 无败，有平 → tie（共享）
-    if (ties === opponents) return 'tie';
-    // 赢部分、平部分：仍算 win（最大之一）
-    return 'win';
-  }
-  if (wins === opponents) return 'win';
-  return 'win';
+  const [score, ...opponentScores] = showdownScores([myHand, ...oppHands]);
+  const high = Math.max(...opponentScores);
+  return score > high ? 'win' : score === high ? 'tie' : 'lose';
 }
 
 /**

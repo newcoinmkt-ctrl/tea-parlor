@@ -23,8 +23,7 @@ test('cache play9fin7c', () => {
 });
 
 test('server validates hand types via guandan-engine', () => {
-  assert.match(gdLogic, /bestGuanDanHand/);
-  assert.match(gdLogic, /canSuppress/);
+  assert.match(gdLogic, /selectGuanDanPlay/);
   assert.match(gdLogic, /SUPPORTED_HAND_TYPES/);
   assert.match(gdLogic, /单张/);
   assert.match(gdLogic, /天王炸/);

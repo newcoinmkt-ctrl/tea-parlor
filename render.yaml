@@ -1,0 +1,17 @@
+# Render Blueprint: Tea Parlor 单进程部署（H5 大厅 + Colyseus 游戏服，同一端口）
+services:
+  - type: web
+    name: tea-parlor
+    runtime: node
+    plan: free
+    region: singapore
+    branch: feat/chaguan-ui-v2
+    buildCommand: npm ci --omit=dev
+    startCommand: NODE_ENV=production node apps/colyseus-tea-parlor/src/combined.js
+    healthCheckPath: /colyseus-health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production

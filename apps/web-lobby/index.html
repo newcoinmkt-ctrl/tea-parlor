@@ -6,7 +6,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#1a5aab" />
+    <meta name="theme-color" content="#091746" />
     <meta name="format-detection" content="telephone=no" />
     <title>茶馆</title>
     <link rel="stylesheet" href="./src/styles.css?v=play9fin7c" />
@@ -21,6 +21,16 @@
     <link rel="stylesheet" href="./src/niuniu.css?v=play9fin7c" />
     <link rel="stylesheet" href="./src/lobby-ia.css?v=play9fin7c" />
     <link rel="stylesheet" href="./src/themes/tp-bridge.css?v=play9fin7c" />
+    <!-- chaguan-ui v2 skin (flag: ?cgui=v2|legacy · see src/ui/chaguan-v2/config.js) -->
+    <script src="./src/ui/chaguan-v2/boot.js?v=cgv2a"></script>
+    <link rel="stylesheet" href="./src/ui/chaguan-v2/tokens.css?v=cgv2a" />
+    <link rel="stylesheet" href="./src/ui/chaguan-v2/lobby.css?v=cgv2a" />
+    <link rel="stylesheet" href="./src/ui/chaguan-v2/tables.css?v=cgv2a" />
+    <link rel="stylesheet" href="./src/ui/chaguan-v2/stage.css?v=cgv2a" />
+    <link rel="stylesheet" href="./src/ui/chaguan-v2/settlement.css?v=cgp0a" />
+    <link rel="stylesheet" href="./src/ui/chaguan-v2/p0.css?v=cgp0a" />
+    <link rel="stylesheet" href="./src/ui/chaguan-v2/guandan.css?v=cgp0a" />
+    <link rel="stylesheet" href="./src/ui/chaguan-v2/table-v2.css?v=cgt1a" />
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
   <body>
@@ -852,6 +862,8 @@
                 <p>斗地主</p>
                 <h1>选择场次</h1>
               </div>
+              <button class="cg-modebtn" type="button" aria-label="玩法">经典玩法</button>
+              <div class="cg-room-coin" id="ddzRoomCoin" aria-label="金币"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#F2C23F" stroke="#B97E10" stroke-width="1.6"/><rect x="8.5" y="8.5" width="7" height="7" rx="1.2" fill="none" stroke="#B97E10" stroke-width="1.8"/></svg><span class="num" id="ddzRoomCoinVal">0</span></div>
             </div>
             <div class="section-head">
               <div>
@@ -876,6 +888,7 @@
               <!-- 由 JS 按玩法 Tab 渲染，参照 QQ 斗地主 -->
             </div>
             <p class="p0-field-select" id="ddzFieldSelect" aria-live="polite">已选场次：新手 · 点卡片或快速开始</p>
+            <p class="cg-room-hint" aria-live="polite">当前金币可进 <b id="ddzCgEnterable">0</b> 个场次 · 已为你选中 <b id="ddzCgSelected">新手场</b><br><small>快速开始 = 按所选场次联网匹配</small></p>
 
             <div class="start-strip p0-start-dock">
               <button class="friend-room-button" type="button" data-lobby-action="friend-room">好友房</button>
@@ -1591,11 +1604,12 @@
                 <button data-double="4" type="button" class="qq-btn qq-btn-gold" id="superDoubleBtn">超级加倍</button>
               </div>
               <div id="playControls" class="action-row qq-action-row play-controls-inline jj-play-bar" hidden data-jj-play="play9fin7c" aria-label="出牌操作">
+                <span id="ddzPlayFeedback" role="status"></span>
                 <div class="qq-action-btns jj-play-btns">
                   <button id="passButton" type="button" class="qq-btn qq-btn-pass jj-btn-gold muted-button">不出</button>
                   <span class="jj-play-clock" id="turnTimer" aria-live="polite" aria-label="出牌倒计时" hidden>20</span>
                   <button id="hintButton" type="button" class="qq-btn qq-btn-hint jj-btn-gold">提示</button>
-                  <button id="playButton" type="button" class="qq-btn qq-btn-play jj-btn-green">出牌</button>
+                  <button id="playButton" aria-describedby="ddzPlayFeedback" type="button" class="qq-btn qq-btn-play jj-btn-green">出牌</button>
                 </div>
               </div>
               <div id="settleControls" class="action-row qq-action-row qq-settle-row" hidden>
@@ -1927,6 +1941,7 @@
         </div>
 
         <footer class="mg-footer">
+          <p id="mjFeedback" class="mj-feedback" role="status" hidden></p>
           <div class="mj-dock" aria-label="本局资产">
             <span class="mj-dock-gold"><i class="gold-coin-icon" aria-hidden="true"></i><b id="mjGold">—</b></span>
           </div>
@@ -2043,5 +2058,6 @@
     <script src="./public/colyseus/colyseus.js"></script>
     <script src="./runtime-config.js"></script>
     <script type="module" src="./src/app.js?v=play9fin7c"></script>
+    <script type="module" src="./src/ui/chaguan-v2/index.js?v=cgv2a"></script>
   </body>
 </html>

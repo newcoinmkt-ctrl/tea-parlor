@@ -15,7 +15,10 @@ function measureHandAvailable(area) {
   let available = Math.min(dockRect.width || 0, Math.max(0, viewW - 8)) - pad;
   const rightLimit = Math.min(dockRect.right || viewW, viewW - 4);
   const left = areaRect.left || dockRect.left || 0;
-  if (rightLimit > left) available = Math.min(available, rightLimit - left);
+  // P0-09: the area can be narrower / offset inside its dock (avatar gutter) — never pack wider than
+  // its own content box, and keep the last card inside the viewport (content starts after padding).
+  if (areaRect.width > pad + 8) available = Math.min(available, areaRect.width - pad);
+  if (rightLimit > left) available = Math.min(available, rightLimit - left - pad);
   if (available < 8) {
     available = Math.max(0, (dock.clientWidth || 0) - pad);
   }
@@ -133,7 +136,7 @@ export function layoutOverlapRow(area, items, opts = {}) {
   let available = measured.available;
   const left = (area.getBoundingClientRect && area.getBoundingClientRect().left) || 0;
   const maxRight = Math.max(0, window.innerWidth - 6);
-  if (maxRight > left) available = Math.min(available, maxRight - left);
+  if (maxRight > left) available = Math.min(available, maxRight - left - (measured.pad || 0));
   const minW = opts.minW ?? 22;
   const minPeek = opts.minPeek ?? 12;
   const allowScroll = opts.allowScroll !== false;
@@ -183,7 +186,11 @@ export function layoutOverlapRow(area, items, opts = {}) {
   area.style.setProperty("overflow-y", "hidden", "important");
   area.style.setProperty("position", "relative", "important");
   area.style.setProperty("pointer-events", "auto", "important");
-  area.style.setProperty("touch-action", allowScroll ? "pan-x" : "manipulation", "important");
+  // P0-03: when the whole fan fits, claim the gesture (swipe-select must not scroll the page / TG sheet);
+  // only an overflowing fan keeps pan-x so the player can still reach the last card.
+  const fanScrolls = Boolean(allowScroll && (pack.needsScroll || pack.total > available + 0.5));
+  area.style.setProperty("touch-action", fanScrolls ? "pan-x" : "none", "important");
+  area.style.setProperty("overscroll-behavior", "contain", "important");
   area.style.setProperty("z-index", "50", "important");
   area.style.setProperty("-webkit-overflow-scrolling", "touch", "important");
   area.style.removeProperty("grid-template-columns");
@@ -519,12 +526,45 @@ export function computeHandAvatarGutter(handArea, opts = {}) {
   return Math.max(minG, Math.min(maxG, need));
 }
 
+/**
+ * v2 landscape: DDZ hand as a fan (doudizhu-playing-v2: one far pivot, rotation = peek / R).
+ * Rotation is a CSS var per card; selection lift stays in CSS so tap / swipe-select are untouched.
+ */
+export function applyDdzFan(handArea, enabled) {
+  const cards = [...handArea.querySelectorAll(".playing-card")];
+  const on = !!enabled && cards.length > 1 && !handArea.classList.contains("hand-scroll");
+  handArea.classList.toggle("cg-fan", on);
+  if (!on) {
+    cards.forEach((c) => { c.style.removeProperty("--cg-rot"); c.style.removeProperty("--cg-tx"); });
+    if (enabled === false) handArea.style.removeProperty("overflow-y");
+    return;
+  }
+  // Design maths (doudizhu-playing-v2): every card pivots about ONE point R below the hand.
+  // Our cards are laid out flat, so cancel each card's own x offset (--cg-tx) and let the
+  // rotation about the far pivot put it back: x = R*sin(theta), drop = R*(1-cos(theta)).
+  const R = 1500 + (cards[0].offsetHeight || 105);
+  const first = cards[0];
+  const last = cards[cards.length - 1];
+  const cx = (first.offsetLeft + last.offsetLeft + (last.offsetWidth || 0)) / 2;
+  cards.forEach((c) => {
+    const d = c.offsetLeft + (c.offsetWidth || 0) / 2 - cx;
+    const th = Math.asin(Math.max(-0.9, Math.min(0.9, d / R)));
+    c.style.setProperty("--cg-rot", ((th * 180) / Math.PI).toFixed(3) + "deg");
+    c.style.setProperty("--cg-tx", (-d).toFixed(1) + "px");
+  });
+  handArea.style.setProperty("overflow", "visible", "important");
+}
+
 export function fitAllHands(root = document) {
   const handArea = root.querySelector("#handArea");
   if (handArea) {
     const wide = (handArea.clientWidth || 360) > 520;
+    const v2land = typeof document !== "undefined"
+      && document.documentElement.getAttribute("data-cg-ui") === "v2"
+      && typeof window !== "undefined"
+      && window.matchMedia?.("(orientation: landscape) and (max-height: 520px)")?.matches;
     // play9v3f: adaptive avatar gutter BEFORE pack so available width is correct
-    const gutter = computeHandAvatarGutter(handArea, { min: 52, max: 68, clearance: 8 });
+    const gutter = computeHandAvatarGutter(handArea, { min: 52, max: v2land ? 96 : 68, clearance: 8 });
     handArea.style.setProperty("--hand-avatar-gutter", gutter + "px");
     handArea.style.setProperty("padding-left", gutter + "px", "important");
     handArea.style.setProperty("padding-right", "12px", "important");
@@ -535,9 +575,9 @@ export function fitAllHands(root = document) {
     handArea.style.setProperty("overflow-x", "auto", "important");
     // play9v3 / JJ: readable rank+suit on TG mobile; scroll > crush below mins
     layoutOverlapRow(handArea, [...handArea.querySelectorAll(".playing-card")], {
-      maxW: wide ? 56 : 48,
-      minW: 42,
-      minPeek: 18,
+      maxW: v2land ? 74 : (wide ? 56 : 48),
+      minW: v2land ? 52 : 42,
+      minPeek: v2land ? 22 : 18,
       ratio: 1.42,
       allowScroll: true,
     });
@@ -547,6 +587,7 @@ export function fitAllHands(root = document) {
     }
     handArea.style.setProperty("overflow-x", "auto", "important");
     try { handArea.scrollLeft = 0; } catch (_) {}
+    applyDdzFan(handArea, v2land);
   }
 
   const mg = root.querySelector("#mgHand");
@@ -555,13 +596,14 @@ export function fitAllHands(root = document) {
       layoutGuandanCols(mg);
     } else {
       const items = [...mg.querySelectorAll(".mg-hand-tile, .mj-tile, .mg-hand-card, .bj-card, .mg-card")];
+      const mjv2 = typeof document !== "undefined" && document.documentElement.classList.contains("cg-mj-v2");
       if (items.length) {
         const isTile = items.some((el) => el.classList.contains("mg-hand-tile") || el.classList.contains("mj-tile"));
         // play9v2: mahjong / multi hands use JJ-style overlap fan (not 九宫格)
         layoutOverlapRow(mg, items, {
-          maxW: isTile ? 36 : 40,
-          minW: isTile ? 28 : 24,
-          minPeek: isTile ? 16 : 12,
+          maxW: isTile ? (mjv2 ? 50 : 36) : 40,
+          minW: isTile ? (mjv2 ? 38 : 28) : 24,
+          minPeek: isTile ? (mjv2 ? 28 : 16) : 12,
           ratio: isTile ? 1.45 : 1.42,
           allowScroll: true,
         });

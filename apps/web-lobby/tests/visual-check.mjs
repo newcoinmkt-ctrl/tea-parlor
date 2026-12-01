@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -118,10 +119,19 @@ try {
     await captureState(page, viewport, 'rooms');
     await page.locator('section[data-room-game="doudizhu"]:not([hidden]) [data-game-room="doudizhu"][data-room="novice"]').first().click();
     await advanceToPlayableDdzTurn(page);
-    await page.locator('#handArea .playing-card').last().click({ force: true });
-    await page.waitForFunction(() => document.querySelectorAll('#handArea .playing-card.selected').length > 0, null, { timeout: 3000 });
+    const hand = page.locator('#handArea .playing-card');
+    const beforeHint = await hand.count();
+    assert.equal(await page.locator('#playButton').isDisabled(), true, '空选不可出牌');
     await page.getByRole('button', { name: '提示' }).click();
+    const selectedCount = await page.locator('#handArea .playing-card[aria-pressed="true"]').count();
+    assert.ok(selectedCount > 0, '提示应选中可出的牌');
+    assert.equal(await hand.count(), beforeHint, '提示不可替玩家出牌');
     await captureState(page, viewport, 'table');
+    await page.locator('#playButton').click();
+    await page.waitForFunction(
+      (expected) => document.querySelectorAll('#handArea .playing-card').length === expected,
+      beforeHint - selectedCount,
+    );
     await page.close();
   }
 } finally {

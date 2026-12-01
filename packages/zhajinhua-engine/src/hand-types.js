@@ -293,29 +293,17 @@ export function displayName(hand, hasLeopardInGame = false) {
  * @returns {number[]}
  */
 export function rankHands(hands, hasLeopardInGame) {
-  const identified = (hands || []).map((h) => identifyHandType(h));
-  const hasLeo =
-    hasLeopardInGame != null
-      ? !!hasLeopardInGame
-      : identified.some((h) => h.type === HandType.TRIPLE);
-  const has235 = identified.some((h) => h.is235);
+  const scores = showdownScores(hands, hasLeopardInGame);
+  return scores.map((_, i) => i).sort((i, j) => scores[j] - scores[i] || i - j);
+}
 
-  function multiScore(h) {
-    if (hasLeo && has235) {
-      if (h.type === HandType.TRIPLE) return -2; // 被杀手压制
-      if (h.is235) return -1; // 仅压豹子
-    } else if (h.is235) {
-      return -1;
-    }
-    return h.power;
-  }
-
-  const idx = identified.map((_, i) => i);
-  idx.sort((i, j) => {
-    const si = multiScore(identified[i]);
-    const sj = multiScore(identified[j]);
-    if (si !== sj) return sj - si; // 大的在前
-    return i - j;
+export function showdownScores(hands, hasLeopardInGame) {
+  const identified = (hands || []).map(identifyHandType);
+  const hasLeo = hasLeopardInGame ?? identified.some((hand) => hand.type === HandType.TRIPLE);
+  const special = hasLeo && identified.some((hand) => hand.is235);
+  return identified.map((hand) => {
+    if (hand.is235) return -1;
+    if (special && hand.type === HandType.TRIPLE) return -2;
+    return hand.power;
   });
-  return idx;
 }

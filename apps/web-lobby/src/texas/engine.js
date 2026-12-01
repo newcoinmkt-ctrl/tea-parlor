@@ -19,6 +19,7 @@ export function createTexasTable(options = {}) {
   const humanIndex = options.humanIndex ?? 0;
   const smallBlind = options.smallBlind ?? 10;
   const bigBlind = options.bigBlind ?? 20;
+  const chipUnit = Number.isInteger(smallBlind) && Number.isInteger(bigBlind) ? 1 : 0.5;
   const buyIn = options.buyIn ?? 1000;
   let button = options.button ?? 0;
 
@@ -98,12 +99,12 @@ export function createTexasTable(options = {}) {
   }
 
   function streetOver() {
-    const active = living().filter((i) => !state.allIn[i] || state.bets[i] === state.toCall || state.stacks[i] === 0);
     // 所有未弃牌者：要么 all-in，要么已行动且注额对齐
     const contenders = living();
     if (contenders.length <= 1) return true;
     const needAct = contenders.filter((i) => !state.allIn[i]);
     if (!needAct.length) return true;
+    if (needAct.length === 1) return state.bets[needAct[0]] >= state.toCall;
     return needAct.every((i) => state.acted[i] && state.bets[i] === state.toCall);
   }
 
@@ -165,21 +166,12 @@ export function createTexasTable(options = {}) {
         break;
       }
     }
-    // 若全 all-in 直接发完
-    if (living().every((i) => state.allIn[i] || state.folded[i])) {
-      while (state.phase !== Phase.SHOWDOWN && state.phase !== Phase.SETTLE) {
-        if (state.phase === Phase.FLOP) {
-          state.board.push(state.deck.pop());
-          state.phase = Phase.TURN;
-        } else if (state.phase === Phase.TURN) {
-          state.board.push(state.deck.pop());
-          state.phase = Phase.RIVER;
-        } else if (state.phase === Phase.RIVER) {
-          showdown();
-          return;
-        } else break;
-      }
-    }
+    if (living().filter(canAct).length < 2) goNextStreet();
+  }
+
+  function canRaise(seat) {
+    return living().some((other) => other !== seat && canAct(other))
+      && (!state.acted[seat] || state.toCall - state.bets[seat] >= state.minRaise);
   }
 
   function showdown() {
@@ -220,12 +212,7 @@ export function createTexasTable(options = {}) {
     if (!evals || !winners.length) {
       if (!winners.length) return awards;
       const pot = state.pot;
-      const share = Math.floor(pot / winners.length);
-      let rem = pot - share * winners.length;
-      for (const w of winners) {
-        awards[w] = share + (rem > 0 ? 1 : 0);
-        if (rem > 0) rem -= 1;
-      }
+      awardShares(pot, winners, awards);
       return awards;
     }
 
@@ -249,15 +236,20 @@ export function createTexasTable(options = {}) {
         prev = level;
         continue;
       }
-      const share = Math.floor(amount / potWinners.length);
-      let rem = amount - share * potWinners.length;
-      for (const w of potWinners) {
-        awards[w] += share + (rem > 0 ? 1 : 0);
-        if (rem > 0) rem -= 1;
-      }
+      awardShares(amount, potWinners, awards);
       prev = level;
     }
     return awards;
+  }
+
+  function awardShares(amount, winners, awards) {
+    const units = Math.round(amount / chipUnit);
+    const share = Math.floor(units / winners.length);
+    const remainder = units % winners.length;
+    const order = winners.slice().sort((a, b) => (a - state.sb + 3) % 3 - (b - state.sb + 3) % 3);
+    order.forEach((seat, i) => {
+      awards[seat] += (share + (i < remainder ? 1 : 0)) * chipUnit;
+    });
   }
 
   /**
@@ -311,7 +303,7 @@ export function createTexasTable(options = {}) {
       } else {
         // amount = 本街总投入目标
         target = Number(action.amount);
-        if (!Number.isFinite(target)) return { ok: false, reason: 'bad_amount' };
+        if (!Number.isInteger(target / chipUnit)) return { ok: false, reason: 'bad_amount' };
       }
       const pay = target - state.bets[seat];
       if (pay <= 0) return { ok: false, reason: 'bad_amount' };
@@ -319,12 +311,10 @@ export function createTexasTable(options = {}) {
 
       // 加注合法性：至少 minRaise（除 all-in 不足）
       const raiseBy = target - state.toCall;
-      if (type !== 'allin' && target < state.toCall) return { ok: false, reason: 'below_call' };
-      if (type !== 'allin' && state.toCall > 0 && raiseBy > 0 && raiseBy < state.minRaise && target < state.bets[seat] + stack) {
-        // 允许 all-in 短加
-        if (pay < stack) return { ok: false, reason: 'min_raise' };
-      }
       if (type === 'bet' && state.toCall > 0) return { ok: false, reason: 'use_raise' };
+      if (type !== 'allin' && raiseBy <= 0) return { ok: false, reason: 'below_raise' };
+      if (raiseBy > 0 && !canRaise(seat)) return { ok: false, reason: 'raise_not_reopened' };
+      if (raiseBy > 0 && raiseBy < state.minRaise && pay < stack) return { ok: false, reason: 'min_raise' };
 
       state.stacks[seat] -= pay;
       state.bets[seat] += pay;
@@ -334,11 +324,12 @@ export function createTexasTable(options = {}) {
 
       if (target > state.toCall) {
         const raised = target - state.toCall;
-        if (raised >= state.minRaise) state.minRaise = raised;
+        if (raised >= state.minRaise) {
+          state.minRaise = raised;
+          state.acted = [false, false, false];
+        }
         state.toCall = target;
         state.lastAggressor = seat;
-        // 其他人需重新行动
-        state.acted = [false, false, false];
       }
       state.acted[seat] = true;
       state.log.unshift(
@@ -356,24 +347,22 @@ export function createTexasTable(options = {}) {
     if (state.folded[seat] || state.allIn[seat]) return [];
     const need = Math.max(0, state.toCall - state.bets[seat]);
     const stack = state.stacks[seat];
+    const raiseAllowed = canRaise(seat);
     const acts = [{ type: 'fold' }];
     if (need === 0) acts.push({ type: 'check' });
     if (need > 0 && stack > 0) acts.push({ type: 'call', amount: Math.min(need, stack) });
-    if (stack > need) {
-      if (state.toCall === 0) {
-        acts.push({ type: 'bet', min: state.bigBlind, max: stack });
-      } else {
-        acts.push({ type: 'raise', min: state.toCall + state.minRaise, max: state.bets[seat] + stack });
-      }
-      acts.push({ type: 'allin', amount: state.bets[seat] + stack });
-    } else if (stack > 0 && need >= stack) {
-      acts.push({ type: 'allin', amount: state.bets[seat] + stack });
+    const max = state.bets[seat] + stack;
+    const min = state.toCall + state.minRaise;
+    if (stack > need && raiseAllowed && max >= min) {
+      acts.push({ type: state.toCall === 0 ? 'bet' : 'raise', min, max, step: chipUnit });
     }
+    if (stack > 0 && (stack <= need || raiseAllowed)) acts.push({ type: 'allin', amount: max });
     return acts;
   }
 
   function getPublicState(viewer = humanIndex) {
     if (!state) return null;
+    const shownAtShowdown = (seat) => Boolean(state.showdown) && !state.folded[seat];
     return {
       names: state.names.slice(),
       humanIndex,
@@ -393,13 +382,13 @@ export function createTexasTable(options = {}) {
       folded: state.folded.slice(),
       allIn: state.allIn.slice(),
       holes: state.holes.map((h, i) => (
-        i === viewer || state.phase === Phase.SETTLE || state.phase === Phase.SHOWDOWN
+        i === viewer || shownAtShowdown(i)
           ? h.slice()
           : h.map(() => null)
       )),
       // 结算时亮牌
-      holesRevealed: state.phase === Phase.SETTLE || state.phase === Phase.SHOWDOWN
-        ? state.holes.map((h) => h.slice())
+      holesRevealed: state.phase === Phase.SETTLE
+        ? state.holes.map((h, i) => i === viewer || shownAtShowdown(i) ? h.slice() : [])
         : null,
       winners: state.winners,
       showdown: state.showdown,

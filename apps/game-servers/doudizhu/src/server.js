@@ -11,6 +11,7 @@ import {
   sortCards,
   decideBid,
   decidePlay,
+  chooseTrusteeCards,
 } from '@tea-parlor/doudizhu-engine';
 import {
   createSettlementIntent,
@@ -435,18 +436,18 @@ export function createDoudizhuRealtimeServer(options = {}) {
     }, config.actionTimeoutMs);
   }
 
+  function trusteeAction(engine, seatIndex) {
+    if (engine.phase === Phase.BID) return { type: 'bid', score: 0 };
+    const previous = engine.lastPlay?.player !== seatIndex ? engine.lastPlay?.hand : null;
+    const cards = chooseTrusteeCards(engine.hands[seatIndex], previous);
+    return cards.length ? { type: 'play', cardIds: cards.map((card) => card.id) } : { type: 'pass' };
+  }
+
   function applyAutoAction(room) {
     if (!room.engine || room.engine.phase === Phase.SETTLE) return;
     const engine = room.engine;
     const seatIndex = engine.phase === Phase.BID ? engine.bidTurn : engine.currentPlayer;
-    let action;
-    if (engine.phase === Phase.BID) {
-      action = { type: 'bid', score: 0 };
-    } else if (engine.lastPlay && engine.lastPlay.player !== seatIndex) {
-      action = { type: 'pass' };
-    } else {
-      action = { type: 'play_first' };
-    }
+    const action = trusteeAction(engine, seatIndex);
     const result = applySeatAction(room, seatIndex, action, true);
     if (!result.ok) {
       room.events.push({ type: 'auto_action_failed', seatIndex, reason: result.reason, at: now() });

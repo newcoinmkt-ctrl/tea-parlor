@@ -136,3 +136,47 @@ test('skipping insurance still peeks Ace-up blackjack and settles', () => {
   assert.equal(end.roundDelta, -50);
   assert.equal(end.chips, 950);
 });
+
+test('split hands are dealt in sequence, and 21 after splitting is ordinary 21', () => {
+  const shoe = [
+    createCard(3, 1), // second split hand receives this after the first hand is complete
+    createCard(6, 2), // first split hand hits to 21
+    createCard(7, 0), // first split hand receives this on split
+    createCard(10, 1), // dealer hole
+    createCard(10, 2), // AI second card
+    createCard(8, 3), // human second card
+    createCard(7, 3), // dealer up card
+    createCard(7, 1), // AI first card
+    createCard(8, 2), // human first card
+  ];
+  const table = createBlackjackTable({ minBet: 50, chips: 1000, playerCount: 2, shoe });
+  assert.ok(table.deal().ok);
+  assert.ok(table.split().ok);
+  assert.equal(table.snapshot().hands[1].cards.length, 1);
+  assert.ok(table.hit().ok);
+  const split = table.snapshot();
+  assert.equal(split.activeHand, 1);
+  assert.equal(split.hands[0].total, 21);
+  assert.equal(split.hands[0].isBj, false);
+  assert.equal(split.hands[1].total, 11);
+  assert.ok(table.stand().ok);
+  table.runAiIfNeeded();
+  const result = table.snapshot();
+  assert.equal(result.phase, 'settle');
+  assert.equal(result.hands[0].payout, 50);
+  assert.equal(result.hands[1].payout, -50);
+  assert.equal(result.roundDelta, 0);
+});
+
+test('minimum integer main bet cannot buy zero-point insurance', () => {
+  const shoe = [
+    createCard(10, 1), createCard(9, 2), createCard(8, 3),
+    createCard(14, 0), createCard(7, 1), createCard(6, 2),
+  ];
+  const table = createBlackjackTable({ minBet: 1, chips: 10, playerCount: 2, shoe });
+  assert.ok(table.deal().ok);
+  const result = table.snapshot();
+  assert.equal(result.phase, 'settle');
+  assert.equal(result.canInsure, false);
+  assert.equal(result.roundDelta, -1);
+});

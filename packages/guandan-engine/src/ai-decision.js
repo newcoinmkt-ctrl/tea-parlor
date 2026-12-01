@@ -5,12 +5,12 @@
 import { teammateOf, sameTeam } from './tribute.js';
 import {
   identifyGuanDanHand,
-  bestGuanDanHand,
+  compareGuanDanHands,
   canSuppress,
   HandType,
   isBombLike,
 } from './hand-types.js';
-import { isWild } from './card.js';
+import { isWild, straightChainRanks } from './card.js';
 
 /** @enum {string} */
 export const GuanDanAIAction = Object.freeze({
@@ -66,7 +66,7 @@ export function makeGuanDanAIDecision(aiPlayer, gameState) {
     return { action: GuanDanAIAction.PASS, reason: 'protect_teammate', mateCount };
   }
 
-  const candidates = listCandidatePlays(hand, rank, last, free);
+  const candidates = listCandidatePlays(hand, rank, free ? null : last);
   if (!candidates.length) {
     return { action: GuanDanAIAction.PASS, reason: free ? 'no_legal' : 'cannot_beat' };
   }
@@ -75,7 +75,7 @@ export function makeGuanDanAIDecision(aiPlayer, gameState) {
   if (!free && enemyMin <= 2) {
     const multi = candidates
       .filter((h) => (h.cards?.length || h.length || 0) >= 2 || isBombLike(h))
-      .sort((a, b) => scorePlay(b, rank, { crush: true }) - scorePlay(a, rank, { crush: true }));
+      .sort((a, b) => scorePlay(b, true) - scorePlay(a, true));
     if (multi[0]) {
       return playResult(multi[0], 'crush_short_enemy');
     }
@@ -84,13 +84,13 @@ export function makeGuanDanAIDecision(aiPlayer, gameState) {
   // 自由出牌：少拆逢人配、优先非炸走牌
   if (free) {
     const sorted = candidates.slice().sort((a, b) =>
-      scorePlay(b, rank, { free: true }) - scorePlay(a, rank, { free: true }));
+      scorePlay(b) - scorePlay(a));
     return playResult(sorted[0], 'free_lead');
   }
 
   // 跟牌：最小能压的一手，保留大炸
   const sorted = candidates.slice().sort((a, b) =>
-    scorePlay(a, rank, { follow: true }) - scorePlay(b, rank, { follow: true }));
+    compareGuanDanHands(a, b, rank) || Number(a.usesWild) - Number(b.usesWild));
   // 队友出的中大牌：若非短牌已在上面 pass；此处是敌方
   return playResult(sorted[0], 'follow_min');
 }
@@ -105,104 +105,103 @@ function playResult(hand, reason) {
 }
 
 function findFinishingPlay(hand, rank, last) {
-  const all = identifyGuanDanHand(hand, rank);
-  for (const h of all) {
-    if ((h.cards?.length || hand.length) !== hand.length) continue;
-    if (!last || canSuppress(h, last, rank)) return h;
-  }
-  // 整手识别
-  const best = bestGuanDanHand(hand, rank);
-  if (best && best.cards?.length === hand.length) {
-    if (!last || canSuppress(best, last, rank)) return best;
-  }
-  return null;
+  return identifyGuanDanHand(hand, rank).find((play) => !last || canSuppress(play, last, rank)) || null;
 }
 
-/**
- * 合法候选（简化：整手子集过大时用启发式）
- */
-function listCandidatePlays(hand, rank, last, free) {
-  /** @type {object[]} */
-  const out = [];
-  // 1) 整手
-  const whole = identifyGuanDanHand(hand, rank);
-  for (const h of whole) {
-    if (free || (last && canSuppress(h, last, rank))) out.push(h);
-  }
-
-  // 2) 单张 / 对子 / 三张 快速枚举
+/** Generate representative combinations by rank so a 27-card hand needs no subset search. */
+export function listCandidatePlays(hand, rank, last = null) {
+  const plays = new Map();
+  const wild = hand.filter((card) => isWild(card, rank));
+  const natural = hand.filter((card) => !isWild(card, rank));
   const byRank = new Map();
-  for (const c of hand) {
-    if (!c) continue;
-    const r = c.rank;
-    if (!byRank.has(r)) byRank.set(r, []);
-    byRank.get(r).push(c);
+  for (const card of natural) {
+    if (!byRank.has(card.rank)) byRank.set(card.rank, []);
+    byRank.get(card.rank).push(card);
   }
-  for (const [, cards] of byRank) {
-    for (const n of [1, 2, 3]) {
-      if (cards.length < n) continue;
-      const slice = cards.slice(0, n);
-      const hs = identifyGuanDanHand(slice, rank);
-      for (const h of hs) {
-        if (free || (last && canSuppress(h, last, rank))) out.push(h);
+
+  function add(cards) {
+    if (!cards.length) return;
+    const seen = new Set(cards.map((card) => card.id ?? card));
+    if (seen.size !== cards.length) return;
+    for (const play of identifyGuanDanHand(cards, rank)) {
+      if (last && !canSuppress(play, last, rank)) continue;
+      const key = [play.type, play.primary, play.length, play.bombSize].join('|');
+      const existing = plays.get(key);
+      if (!existing || (existing.usesWild && !play.usesWild)) plays.set(key, play);
+    }
+  }
+
+  function addPattern(pattern, suit = 0) {
+    const picked = [];
+    let needed = 0;
+    for (const [r, count] of pattern) {
+      const matching = (byRank.get(r) || []).filter((card) => !suit || card.suit === suit);
+      const actual = matching.slice(0, count);
+      if (r > 14 && actual.length !== count) return;
+      needed += count - actual.length;
+      if (needed > wild.length) return;
+      picked.push(...actual);
+    }
+    const cards = [...picked, ...wild.slice(0, needed)];
+    add(cards);
+    if (!suit && pattern.length === 5 && needed === 0 && picked.every((card) => card.suit === picked[0].suit)) {
+      // A straight can share ranks with a straight flush. Try forming the ordinary one too.
+      const alt = picked.findIndex((card) => byRank.get(card.rank).some((other) => other.suit !== card.suit));
+      if (alt >= 0) {
+        picked[alt] = byRank.get(picked[alt].rank).find((card) => card.suit !== picked[alt].suit);
+        add(picked);
       }
     }
   }
 
-  // 3) 炸弹 4+
-  for (const [, cards] of byRank) {
-    if (cards.length >= 4) {
-      const hs = identifyGuanDanHand(cards, rank);
-      for (const h of hs) {
-        if (free || (last && canSuppress(h, last, rank))) out.push(h);
+  add(hand);
+  for (const card of wild) add([card]);
+  const ranks = straightChainRanks();
+  for (const r of [...ranks, 16, 17]) {
+    const max = (byRank.get(r)?.length || 0) + (r <= 14 ? wild.length : 0);
+    for (let n = 1; n <= max; n++) addPattern([[r, n]]);
+  }
+  addPattern([[16, 2], [17, 2]]);
+  for (const trip of ranks) {
+    for (const pair of [...ranks, 16, 17]) {
+      if (trip !== pair) addPattern([[trip, 3], [pair, 2]]);
+    }
+  }
+  const chain = [14, ...ranks];
+  for (const [length, count] of [[2, 3], [3, 2], [5, 1]]) {
+    for (let i = 0; i <= chain.length - length; i++) {
+      const pattern = chain.slice(i, i + length).map((r) => [r, count]);
+      addPattern(pattern);
+      if (length === 5) {
+        for (let suit = 1; suit <= 4; suit++) addPattern(pattern, suit);
       }
     }
   }
-
-  // 去重
-  const seen = new Set();
-  return out.filter((h) => {
-    const key = `${h.type}|${h.primary}|${h.length}|${h.bombSize}|${(h.pattern || []).join(',')}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  return [...plays.values()];
 }
 
-/**
- * 分越高越优先（free）；follow 时分越低越好
- */
-function scorePlay(h, currentRank, mode = {}) {
-  let s = 0;
-  const n = h.cards?.length || h.length || 1;
-  const usesWild = !!h.usesWild;
-  const bomb = isBombLike(h);
+/** Hint prefers the smallest legal response. On a free lead, suggest the lowest single. */
+export function suggestGuanDanPlay(hand, rank, previous = null) {
+  if (!previous) {
+    const singles = hand.flatMap((card) => identifyGuanDanHand([card], rank));
+    return singles.sort((a, b) => compareGuanDanHands(a, b, rank))[0] || null;
+  }
+  return listCandidatePlays(hand, rank, previous)
+    .sort((a, b) => compareGuanDanHands(a, b, rank) || Number(a.usesWild) - Number(b.usesWild))[0] || null;
+}
 
-  if (mode.crush) {
-    s += n * 10;
-    if (bomb) s += 50;
-    if (h.type === HandType.CONSEC_PAIRS || h.type === HandType.CONSEC_TRIPLES) s += 30;
-    return s;
+function scorePlay(hand, crush = false) {
+  const size = hand.cards.length;
+  const bomb = isBombLike(hand);
+  if (crush) {
+    const sequence = hand.type === HandType.CONSEC_PAIRS || hand.type === HandType.CONSEC_TRIPLES;
+    return size * 10 + (bomb ? 50 : 0) + (sequence ? 30 : 0);
   }
 
-  if (mode.free) {
-    // 非炸优先；少用逢人配；中等张数
-    if (bomb) s -= 100;
-    if (usesWild) s -= 40;
-    if (h.type === HandType.STRAIGHT_FLUSH) s -= 80;
-    // 偏好 2–5 张中小牌
-    s += Math.min(n, 5) * 3;
-    s -= (h.primary || 0);
-    return s;
-  }
-
-  // follow：最小压制
-  if (bomb) s += 200; // 跟牌尽量不用炸 → 排序时分高更差，wait follow 用升序 scorePlay(a)-scorePlay(b) 即低分优先
-  if (usesWild) s += 30;
-  s += n;
-  s += (h.primary || 0);
-  if (mode.follow) return s;
-  return s;
+  return Math.min(size, 5) * 3 - hand.primary
+    - (bomb ? 100 : 0)
+    - (hand.usesWild ? 40 : 0)
+    - (hand.type === HandType.STRAIGHT_FLUSH ? 80 : 0);
 }
 
 /**

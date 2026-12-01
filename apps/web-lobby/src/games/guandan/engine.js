@@ -8,8 +8,8 @@ import {
   cardText,
   isWild,
   identifyGuanDanHand,
-  bestGuanDanHand,
-  canSuppress,
+  selectGuanDanPlay,
+  suggestGuanDanPlay,
   HandType,
   HAND_TYPE_NAME,
   teammateOf,
@@ -19,7 +19,6 @@ import {
   listReturnableCards,
   resolvePassWind,
   GuanDanSettlement,
-  calculateLevelProgress,
   makeGuanDanAIDecision,
   GuanDanAIAction,
 } from '/vendor/guandan-engine/index.js';
@@ -81,6 +80,7 @@ export function createGuanDanTable(opts = {}) {
       team0Level: opts.team0Level ?? 2,
       team1Level: opts.team1Level ?? 2,
       bankerTeam: opts.bankerTeam ?? 0,
+      levels: opts.levels, // P0: 双下升级数等来自 tea-rules（gd.doubleDownLevels），不再硬编码
     });
 
   let phase = Phase.IDLE;
@@ -141,6 +141,7 @@ export function createGuanDanTable(opts = {}) {
         currentRank,
       });
       const snap = tribute.start();
+      currentSeat = leadSeat = snap.leadSeat ?? prev[0];
       // 同步手牌
       for (let s = 0; s < 4; s++) {
         hands[s] = sortHand(snap.hands[s] || [], currentRank);
@@ -164,7 +165,8 @@ export function createGuanDanTable(opts = {}) {
     }
 
     if (phase === Phase.PLAY) {
-      message = `${names[currentSeat]} 先出 · 打 ${rankLabel(currentRank)}`;
+      const prefix = message.startsWith('抗贡') ? '抗贡 · ' : '';
+      message = `${prefix}${names[currentSeat]} 先出 · 打 ${rankLabel(currentRank)}`;
     }
     return snapshot(0);
   }
@@ -219,7 +221,7 @@ export function createGuanDanTable(opts = {}) {
    */
   function parsePlay(cards) {
     if (!cards?.length) return null;
-    return bestGuanDanHand(cards, currentRank);
+    return selectGuanDanPlay(cards, currentRank, lastPlay?.hand);
   }
 
   /**
@@ -232,7 +234,7 @@ export function createGuanDanTable(opts = {}) {
     if (finished.includes(seat)) return { ok: false, reason: 'already_finished' };
 
     // 过牌
-    if (!cards || cards.length === 0) {
+    if (cards == null) {
       if (!lastPlay) return { ok: false, reason: 'must_lead' };
       passStreak += 1;
       const lastSeat = lastPlay.seat;
@@ -270,28 +272,21 @@ export function createGuanDanTable(opts = {}) {
       return { ok: true, snapshot: snapshot(0) };
     }
 
-    // 校验牌在手中且无重复
+    if (!Array.isArray(cards) || !cards.length) return { ok: false, reason: 'invalid_hand' };
+
     const hand = hands[seat];
-    const used = new Set();
-    for (const c of cards) {
-      if (!c || c.id == null || used.has(c.id) || !hand.some((h) => h.id === c.id)) {
-        return { ok: false, reason: 'not_in_hand' };
-      }
-      used.add(c.id);
-    }
-    const parsed = parsePlay(cards);
-    if (!parsed) return { ok: false, reason: 'invalid_hand' };
+    const ids = new Set(cards.map((card) => card?.id));
+    const actualCards = hand.filter((card) => ids.has(card.id));
+    if (actualCards.length !== cards.length) return { ok: false, reason: 'not_in_hand' };
 
-    if (lastPlay) {
-      if (!canSuppress(parsed, lastPlay.hand, currentRank)) {
-        return { ok: false, reason: 'cannot_beat' };
-      }
+    const parsed = parsePlay(actualCards);
+    if (!parsed) {
+      const valid = identifyGuanDanHand(actualCards, currentRank).length > 0;
+      return { ok: false, reason: valid ? 'cannot_beat' : 'invalid_hand' };
     }
 
-    // 扣牌
-    const ids = new Set(cards.map((c) => c.id));
-    hands[seat] = hand.filter((c) => !ids.has(c.id));
-    lastPlay = { seat, hand: parsed, cards: cards.map((c) => ({ ...c })) };
+    hands[seat] = hand.filter((card) => !ids.has(card.id));
+    lastPlay = { seat, hand: parsed, cards: actualCards.map((card) => ({ ...card })) };
     seatPlays[seat] = { seat, cards: lastPlay.cards };
     passStreak = 0;
     leadSeat = seat;
@@ -300,8 +295,7 @@ export function createGuanDanTable(opts = {}) {
     if (hands[seat].length === 0) {
       finished.push(seat);
       message = `${names[seat]} · 第 ${finished.length} 名`;
-      const mate = teammateOf(seat);
-      if (finished.includes(mate) || finished.length >= 3) {
+      if (finished.includes(teammateOf(finished[0])) || finished.length >= 3) {
         completeRanking();
         return { ok: true, finished: true, snapshot: snapshot(0) };
       }
@@ -339,20 +333,17 @@ export function createGuanDanTable(opts = {}) {
     }
     const rec = career.settleHand(order);
     lastRecord = rec;
-    const progress = calculateLevelProgress(order, { currentLevel: rec.levelBefore });
+    const progress = calculateLevelProgress(order, { currentLevel: rec.levelBefore, levels: career.levels });
     const winTeam = rec.winTeam;
     const humanWin = winTeam === 0; // seat 0 team
-    const mult = progress.pattern === 'double_down' ? 3
-      : progress.pattern === 'one_three' ? 2
-        : 1;
-    const deltaHuman = humanWin ? stake * mult : -stake * mult;
+    const mult = career.levels?.[progress.pattern] ?? 1;
     const deltas = [0, 1, 2, 3].map((s) => {
       const team = s % 2;
       return team === winTeam ? stake * mult : -stake * mult;
     });
     message = humanWin
-      ? `胜 · ${patternLabel(progress.pattern)} · +${deltas[0]}`
-      : `负 · ${patternLabel(progress.pattern)} · ${deltas[0]}`;
+      ? `胜 · ${patternLabel(progress.pattern, career.levels)} · +${deltas[0]}`
+      : `负 · ${patternLabel(progress.pattern, career.levels)} · ${deltas[0]}`;
     lastRecord = {
       ...rec,
       deltas,
@@ -389,53 +380,14 @@ export function createGuanDanTable(opts = {}) {
       },
     );
 
-    if (dec.action === GuanDanAIAction.PASS || !dec.hand) {
+    const result = act(seat, dec.action === GuanDanAIAction.PASS ? null : dec.cards);
+    if (!result.ok && !lastPlay) {
+      const fallback = hint(seat);
+      if (fallback) act(seat, fallback.cards);
+    } else if (!result.ok) {
       act(seat, null);
-    } else {
-      // 从手牌取真实 card 对象
-      const need = dec.cards?.length || dec.hand.cards?.length || 0;
-      let playCards = [];
-      if (dec.cards?.length) {
-        playCards = dec.cards.map((c) => hands[seat].find((h) => h.id === c.id || (h.rank === c.rank && h.suit === c.suit))).filter(Boolean);
-      }
-      if (playCards.length < need) {
-        // 回退：用 hand 的 pattern 从手牌凑
-        playCards = pickCardsForHand(hands[seat], dec.hand);
-      }
-      if (!playCards.length) act(seat, null);
-      else {
-        const r = act(seat, playCards);
-        if (!r.ok) act(seat, null);
-      }
     }
     return snapshot(0);
-  }
-
-  function pickCardsForHand(hand, handResult) {
-    if (!handResult) return [];
-    const n = handResult.length || handResult.cards?.length || 0;
-    if (handResult.cards?.length) {
-      const ids = new Set(handResult.cards.map((c) => c.id).filter(Boolean));
-      const byId = hand.filter((c) => ids.has(c.id));
-      if (byId.length === handResult.cards.length) return byId;
-    }
-    // 按点数取
-    const pattern = handResult.pattern || [];
-    const pool = hand.slice();
-    const out = [];
-    for (const r of pattern) {
-      const idx = pool.findIndex((c) => c.rank === r);
-      if (idx >= 0) out.push(pool.splice(idx, 1)[0]);
-    }
-    if (out.length === pattern.length && pattern.length) return out;
-    // 炸弹等同点
-    if (handResult.type === HandType.BOMB || handResult.type === HandType.PAIR
-      || handResult.type === HandType.TRIPLE || handResult.type === HandType.SINGLE) {
-      const same = hand.filter((c) => c.rank === handResult.primary);
-      const need = handResult.bombSize || handResult.length || n || 1;
-      if (same.length >= need) return same.slice(0, need);
-    }
-    return [];
   }
 
   function remainMeter() {
@@ -451,22 +403,8 @@ export function createGuanDanTable(opts = {}) {
    * @param {number} seat
    */
   function hint(seat) {
-    const hand = hands[seat] || [];
-    // 单张提示
-    const singles = hand.map((c) => bestGuanDanHand([c], currentRank)).filter(Boolean);
-    if (!lastPlay) {
-      return singles.sort((a, b) => a.primary - b.primary)[0] || bestGuanDanHand(hand.slice(0, 1), currentRank);
-    }
-    for (const c of hand) {
-      const h = bestGuanDanHand([c], currentRank);
-      if (h && canSuppress(h, lastPlay.hand, currentRank)) return h;
-    }
-    // 尝试整手炸弹
-    const all = identifyGuanDanHand(hand, currentRank);
-    for (const h of all) {
-      if (canSuppress(h, lastPlay.hand, currentRank)) return h;
-    }
-    return null;
+    if (phase !== Phase.PLAY || seat !== currentSeat) return null;
+    return suggestGuanDanPlay(hands[seat], currentRank, lastPlay?.hand);
   }
 
   function snapshot(viewSeat = 0) {
@@ -481,6 +419,10 @@ export function createGuanDanTable(opts = {}) {
           seat: lastPlay.seat,
           name: lastPlay.hand?.name,
           type: lastPlay.hand?.type,
+          comparison: {
+            type: lastPlay.hand.type, primary: lastPlay.hand.primary,
+            length: lastPlay.hand.length, bombSize: lastPlay.hand.bombSize,
+          },
           cards: lastPlay.cards,
           text: (lastPlay.cards || []).map(cardText).join(' '),
         }
@@ -499,7 +441,7 @@ export function createGuanDanTable(opts = {}) {
       stake,
       tribute: tributeSnap,
       returnable: phase === Phase.TRIBUTE && tribute?.currentReturnSeat() === 0
-        ? listReturnableCards(hands[0])
+        ? listReturnableCards(hands[0], currentRank)
         : [],
       settlement: career.snapshot(),
       lastRecord,
@@ -527,9 +469,9 @@ function rankLabel(r) {
   return m[r] || String(r);
 }
 
-function patternLabel(p) {
-  if (p === 'double_down') return '双下升3';
-  if (p === 'one_three') return '1+3 升2';
-  if (p === 'one_four') return '1+4 升1';
+function patternLabel(p, levels = { double_down: 3, one_three: 2, one_four: 1 }) {
+  if (p === 'double_down') return `双下升${levels.double_down}`;
+  if (p === 'one_three') return `1+3 升${levels.one_three}`;
+  if (p === 'one_four') return `1+4 升${levels.one_four}`;
   return p || '';
 }
