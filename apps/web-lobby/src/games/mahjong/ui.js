@@ -1048,6 +1048,14 @@ export function createMahjongUI(options = {}) {
         ];
         if (badge) lines.push(`<span class="mg-meta-line mg-meta-status">${badge}</span>`);
         if (melds) lines.push(`<span class="mg-meta-line">副露${melds}</span>`);
+        // skin hook (JJ table): face-up meld tiles per seat, hidden in the legacy meta
+        if (melds && i !== 0) {
+          const mf = (snap.melds[i] || []).map((m) => {
+            const t = m.tile || { suit: m.suit, rank: m.rank };
+            return `<i data-n="${m.type === 'gang' ? 4 : 3}">${tileFaceHtml(t)}</i>`;
+          }).join('');
+          lines.push(`<span class="mg-meta-melds" hidden>${mf}</span>`);
+        }
         if (isTurn) lines.push(`<span class="mg-meta-line mg-meta-turn is-acting">出牌中</span>`);
         lines.push(`<span class="mg-meta-score">积分 ${scTxt}</span>`);
         s.meta.innerHTML = lines.join('');
@@ -1411,6 +1419,9 @@ export function createMahjongUI(options = {}) {
           kind: 'mj', names: names.slice(), deltas: deltas.map((d) => Number(d) || 0), huOrder: (snap.huOrder || []).slice(),
           winner: snap.winner, finishedReason: snap.finishedReason || '', modeName: snap.modeName || '', stake: snap.stake || 0,
           dealer: Number.isInteger(snap.dealer) ? snap.dealer : null, fans: Array.isArray(snap.fans) ? snap.fans : null,
+          // skin hook only: revealed hands / melds for the JJ table settle (牌墙翻开)
+          hands: (snap.hands || []).map((h) => (h || []).map((t) => tileFaceHtml(t))),
+          melds: (snap.melds || []).map((ms) => (ms || []).map((m) => ({ type: m.type || '', n: m.type === 'gang' ? 4 : 3, face: tileFaceHtml(m.tile || { suit: m.suit, rank: m.rank }) }))),
         },
       }));
     } catch (_) { /* skin hook only */ }

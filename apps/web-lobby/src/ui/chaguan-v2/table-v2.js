@@ -4,6 +4,7 @@
  *  - 麻将: see mountMahjong() below (立绘 + 木牌名牌 per seat, 5-column river)
  */
 import { fitAllHands } from '../../net/hand-layout.js';
+import { jjSkinEnabled, tickMahjongJJ, clearMahjongJJ } from './mahjong-jj.js';
 
 const isV2 = () => document.documentElement.getAttribute('data-cg-ui') === 'v2';
 const isLand = () => !!window.matchMedia?.('(orientation: landscape) and (max-height: 520px)')?.matches;
@@ -157,7 +158,7 @@ export function mountTableV2() {
     const root = document.documentElement;
     const on = isV2() && isLand();
     if (root.classList.contains('cg-land') !== on) root.classList.toggle('cg-land', on);
-    if (!on) { root.classList.remove('cg-mj-v2'); return; }
+    if (!on) { root.classList.remove('cg-mj-v2'); clearMahjongJJ(); return; }
     try { tickDdz(); } catch (_) { /* cosmetic only */ }
     try { tickMahjong(); } catch (_) { /* cosmetic only */ }
   };
@@ -306,10 +307,13 @@ function tickMahjong() {
   const v = mjView();
   const was = document.documentElement.classList.contains('cg-mj-v2');
   document.documentElement.classList.toggle('cg-mj-v2', !!v);
-  if (!v) return;
+  if (!v) { clearMahjongJJ(); return; }
   if (!was) { try { fitAllHands(document); } catch (_) { /* layout retries on next render */ } }
   const hand = $('#mgHand', v);
   if (hand && was && hand.scrollWidth > hand.clientWidth + 1) { try { fitAllHands(document); } catch (_) { /* next tick */ } }
+  // 2026-12-04 · Ed: 麻将用 JJ 推倒胡样式 (mahjong-jj.js); ?mjskin=cg keeps the 茶馆 v2 table below
+  if (jjSkinEnabled()) { tickMahjongJJ(v); return; }
+  clearMahjongJJ();
   mjEnsureHud(v);
   mjSyncInfo(v);
   const infos = [0, 1, 2, 3].map((i) => mjSeatInfo(v, i));

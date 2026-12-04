@@ -340,6 +340,8 @@ export function showSettlement(kind, detail) {
   if (!detail || document.documentElement.getAttribute('data-cg-ui') !== 'v2') return false;
   const id = `${kind}:${JSON.stringify(detail.scores || detail.deltas || detail.settleV2?.deltas || [])}:${JSON.stringify(detail.finishOrder || detail.huOrder || detail.landlord || '')}:${detail.round || ''}`;
   if (id === dismissedId) return false;
+  // 麻将 JJ 皮肤: 胡牌结算直接画在牌桌上 (mahjong-jj.js)，不再盖整页结算
+  if (kind === 'mj' && document.documentElement.classList.contains('cg-mj-jj')) { if (current?.kind === 'mj') hide(); return false; }
   const coinsRaw = opts.readProfile?.()?.coins;
   const myCoins = detail.myCoins != null ? detail.myCoins : (coinsRaw != null && coinsRaw !== '' ? Number(String(coinsRaw).replace(/[^\d.-]/g, '')) : null);
   const o = { asset: opts.asset, avatarHTML: opts.avatarHTML, myCoins: Number.isFinite(myCoins) ? myCoins : null };

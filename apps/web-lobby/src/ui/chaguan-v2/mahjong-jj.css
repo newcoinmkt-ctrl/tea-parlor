@@ -1,0 +1,213 @@
+/* ==========================================================================
+   麻将 · JJ 推倒胡牌桌皮肤 (2026-12-04, Ed 参考图). Gated by html.cg-mj-jj (mahjong-jj.js).
+   Layered on top of the 茶馆 v2 mahjong layer (html.cg-mj-v2): reuses its hand / meld / action
+   plumbing, replaces scene, seats, HUD and the 胡牌结算. Only mahjong is touched.
+   Stage: 896×414 design, uniformly scaled by --jj-k (never rotated).
+   ========================================================================== */
+/* --- hide the 茶馆 v2 mahjong scene, legacy JJ layer bits and the 立绘 --- */
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is(#cgMjScene, #cgMjHud, .cg-mj-sign, #cgMjMe, .mj-jj-chat, #mjHuSettle, .mj-hu-settle),
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mg-seat .char-figure-wrap,
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgActions .cg-mj-clock { display: none !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mj-room-bg { background: #0d0f3c !important; filter: none !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mj-room-bg::after { display: none !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mj-brand-ad { display: none !important; }
+html.cg-mj-jj-settle[data-cg-ui="v2"] #mgResultModal { display: none !important; }
+
+/* --- scene --- */
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-bg { position: absolute; inset: 0; background:
+    radial-gradient(ellipse 60% 55% at 50% 58%, #4655c9 0%, #2f3aa0 40%, rgba(30, 34, 120, 0) 75%),
+    radial-gradient(ellipse 120% 80% at 50% 0%, #3a3fae 0%, #22237a 45%, #11124a 75%, #090a2c 100%); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-stands { position: absolute; left: 0; right: 0; top: 0; height: 46%; background:
+    repeating-linear-gradient(180deg, rgba(120, 150, 255, .2) 0 2px, rgba(0, 0, 0, 0) 2px 9px),
+    radial-gradient(circle at 30% 40%, rgba(170, 200, 255, .55) 0 1px, transparent 2px) 0 0 / 12px 9px,
+    linear-gradient(180deg, rgba(20, 22, 80, .85), rgba(20, 22, 80, 0));
+  -webkit-mask: linear-gradient(90deg, #000 0 26%, transparent 38% 62%, #000 74%); mask: linear-gradient(90deg, #000 0 26%, transparent 38% 62%, #000 74%); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-beams { position: absolute; left: -10%; right: -10%; top: -6%; height: 80%; opacity: .9; background:
+    conic-gradient(from 152deg at 50% 0%, transparent 0deg, rgba(150, 200, 255, .22) 3deg, transparent 6deg, transparent 14deg, rgba(150, 200, 255, .16) 17deg, transparent 20deg, transparent 34deg, rgba(150, 200, 255, .2) 37deg, transparent 40deg, transparent 50deg, rgba(150, 200, 255, .14) 53deg, transparent 56deg),
+    conic-gradient(from 168deg at 22% 0%, transparent 0deg, rgba(170, 210, 255, .2) 3deg, transparent 7deg),
+    conic-gradient(from 168deg at 78% 0%, transparent 0deg, rgba(170, 210, 255, .2) 3deg, transparent 7deg);
+  filter: blur(2px); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-stars { position: absolute; inset: 0 0 50% 0; background:
+    radial-gradient(circle, rgba(255, 255, 255, .9) 0 1px, transparent 1.5px) 13px 7px / 61px 37px,
+    radial-gradient(circle, rgba(190, 220, 255, .8) 0 1px, transparent 1.5px) 37px 21px / 89px 53px;
+  opacity: .55; -webkit-mask: linear-gradient(#000, transparent); mask: linear-gradient(#000, transparent); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-stage { position: absolute; left: 50%; top: 50%; width: 896px; height: 414px; transform: translate(-50%, -50%) scale(var(--jj-k, 1)); transform-origin: 50% 50%; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-rails { position: absolute; left: 0; top: 0; width: 896px; height: 414px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-phoenix { position: absolute; left: 338px; top: -6px; width: 220px; height: 84px; filter: drop-shadow(0 0 10px rgba(120, 190, 255, .6)) drop-shadow(0 3px 4px rgba(0, 0, 0, .5)); z-index: 3; }
+
+/* --- perspective felt (top edge y≈62, bottom runs off screen) --- */
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-persp { position: absolute; left: 0; top: 0; width: 896px; height: 414px; perspective: 760px; perspective-origin: 448px 62px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-plane { position: absolute; left: 193px; top: 62px; width: 510px; height: 470px; transform-origin: 50% 0; transform: rotateX(55deg); transform-style: preserve-3d; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-felt { position: absolute; inset: 0; border-radius: 14px 14px 0 0; background:
+    radial-gradient(ellipse 42% 30% at 50% 6%, rgba(140, 200, 235, .85), rgba(110, 150, 215, 0) 72%),
+    radial-gradient(ellipse 55% 45% at 50% 50%, rgba(66, 86, 178, .95), rgba(66, 86, 178, 0) 75%),
+    linear-gradient(180deg, #474a95 0%, #3d3d88 45%, #33327a 100%);
+  box-shadow: 0 0 0 3px #262a7a, 0 0 0 5px rgba(150, 190, 255, .5), 0 -6px 22px rgba(80, 130, 255, .4); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-line { position: absolute; left: 44px; right: 44px; top: 58px; bottom: -10px; border: 1.6px solid rgba(240, 200, 110, .8); border-bottom: 0;
+  clip-path: polygon(30px 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 0 100%, 0 30px); border-radius: 30px 30px 0 0 / 30px 30px 0 0; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-arc { position: absolute; left: -10%; right: -10%; top: 150px; height: 420px; border-radius: 50%; border: 1.2px solid rgba(170, 200, 255, .28); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-arc::after { content: ""; position: absolute; left: 22%; right: 22%; top: -90px; height: 300px; border-radius: 50%; border: 1px solid rgba(170, 200, 255, .2); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-wm { position: absolute; left: 40px; top: 300px; font-size: 44px; font-weight: 900; font-style: italic; letter-spacing: 2px; color: rgba(30, 40, 130, .55); text-shadow: 0 1px 0 rgba(140, 170, 255, .25); white-space: nowrap; }
+
+/* walls = opponents' concealed hands (green backs), opened at 胡牌结算 */
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall { position: absolute; display: flex; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall.s2 { left: 50%; top: 2px; transform: translateX(-50%); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall.s1 { left: 8px; top: 20px; flex-direction: column; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall.s3 { right: 8px; top: 20px; flex-direction: column; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .bk { display: block; flex: none; border-radius: 3px; background: linear-gradient(180deg, #4fe08f, #1fa85a 60%, #158a47); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall.s2 .bk { width: 21px; height: 40px; margin-right: 1px; box-shadow: inset 0 0 0 1px rgba(10, 80, 40, .5), 0 7px 0 #f3eedc, 0 8px 0 #b9b298, 0 12px 8px rgba(0, 0, 0, .35); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall.s1 .bk { width: 34px; height: 21px; margin-bottom: 1px; background: linear-gradient(90deg, #158a47, #1fa85a 40%, #4fe08f); box-shadow: inset 0 0 0 1px rgba(10, 80, 40, .5), 7px 0 0 #f3eedc, 8px 0 0 #b9b298, 10px 4px 8px rgba(0, 0, 0, .35); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall.s3 .bk { width: 34px; height: 21px; margin-bottom: 1px; background: linear-gradient(270deg, #158a47, #1fa85a 40%, #4fe08f); box-shadow: inset 0 0 0 1px rgba(10, 80, 40, .5), -7px 0 0 #f3eedc, -8px 0 0 #b9b298, -10px 4px 8px rgba(0, 0, 0, .35); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .ft { position: relative; display: block; flex: none; width: 24px; height: 33px; border-radius: 3px; background: linear-gradient(#fffefa, #efe8d3); box-shadow: 0 0 0 .6px rgba(60, 50, 30, .45), 0 4px 0 #3cc47a, 0 5px 0 #177f45, 0 8px 6px rgba(0, 0, 0, .35); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .ft + .ft { margin-left: 1px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .ft .mj-face, html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .dt .mj-face { position: absolute; inset: 2px 1px 1px; display: grid; place-items: center; width: auto !important; height: auto !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene :is(.ft, .dt) .mj-svg { width: 100% !important; height: 100% !important; display: block; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall .mg { display: flex; flex: none; margin-right: 6px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall:is(.s1, .s3):not(.open) .mg { flex-direction: column; margin: 0 0 6px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .ft.r { width: 34px; height: 24px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall:not(.open) .ft.r + .ft.r { margin: 1px 0 0; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .ft.r .mj-face { inset: auto !important; left: 50%; top: 50%; width: 21px !important; height: 31px !important; margin: -15.5px 0 0 -10.5px; transform: rotate(90deg); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall.s3 .ft.r .mj-face { transform: rotate(-90deg); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .dt img.rk { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 3px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .dt.rd { transform: rotate(90deg); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall.s2.open { top: 0; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall.s1.open { left: 46px; top: 24px; flex-direction: row; transform-origin: 0 0; transform: rotate(90deg); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall.s3.open { right: 46px; left: auto; top: 24px; flex-direction: row-reverse; transform-origin: 100% 0; transform: rotate(-90deg); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .wall.s3.open .ft + .ft { margin-left: 0; margin-right: 1px; }
+
+/* rivers (discards) around the compass */
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .river { position: absolute; left: 255px; top: 186px; width: 126px; display: grid; grid-template-columns: repeat(7, 17px); gap: 2px 1px; transform-origin: 0 0; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .river.crowded { grid-template-columns: repeat(9, 14px); width: 134px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .river.s0 { transform: translate(-60px, 44px); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .river.s2 { transform: rotate(180deg) translate(-60px, 44px); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .river.s1 { transform: rotate(90deg) translate(-60px, 62px); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .river.s3 { transform: rotate(-90deg) translate(-60px, 62px); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .river.crowded.s0 { transform: translate(-67px, 44px); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .river.crowded.s2 { transform: rotate(180deg) translate(-67px, 44px); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .river.crowded.s1 { transform: rotate(90deg) translate(-67px, 62px); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .river.crowded.s3 { transform: rotate(-90deg) translate(-67px, 62px); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .dt { position: relative; display: block; width: 17px; height: 24px; border-radius: 3px; background: linear-gradient(#fffefa, #ece5cf); box-shadow: 0 0 0 .6px rgba(60, 50, 30, .45), 0 3px 0 #3cc47a, 0 4px 0 #177f45, 0 6px 4px rgba(0, 0, 0, .35); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .river.crowded .dt { width: 14px; height: 20px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .dt.last { box-shadow: 0 0 0 2px #ffe06a, 0 0 10px 2px rgba(255, 224, 106, .9), 0 3px 0 #3cc47a; }
+
+/* compass (八角罗盘) */
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-compass { position: absolute; left: 400px; top: 162px; width: 96px; height: 56px; z-index: 4; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-oct { position: absolute; inset: 0; clip-path: polygon(16% 0, 84% 0, 100% 30%, 100% 70%, 84% 100%, 16% 100%, 0 70%, 0 30%);
+  background: linear-gradient(180deg, #9fc6ff, #4d7fe6 50%, #2b4fb8); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-oct::after { content: ""; position: absolute; inset: 2.5px; clip-path: inherit; background: radial-gradient(ellipse at 50% 35%, #3a56c4, #1a2a7e 70%, #121d5e); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-compass .w { position: absolute; z-index: 1; display: grid; place-items: center; font-size: 13px; font-weight: 900; color: rgba(200, 215, 255, .55); line-height: 1; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-compass .w[data-side="2"] { left: 50%; width: 18px; margin-left: -9px; top: 3px; transform: rotate(180deg); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-compass .w[data-side="0"] { left: 50%; width: 18px; margin-left: -9px; bottom: 3px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-compass .w[data-side="1"] { left: 4px; top: 0; bottom: 0; width: 18px; transform: rotate(90deg); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-compass .w[data-side="3"] { right: 4px; top: 0; bottom: 0; width: 18px; transform: rotate(-90deg); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-compass .w.on { color: #fff; text-shadow: 0 0 6px #7fd0ff, 0 0 12px #3fa0ff; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-compass .w.on::before { content: ""; position: absolute; inset: -2px -4px; border-radius: 5px; background: linear-gradient(#7fc2ff, #3a7ae8); z-index: -1; box-shadow: 0 0 10px rgba(110, 190, 255, .9); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-cd { position: absolute; left: 50%; top: 50%; width: 36px; height: 22px; margin: -11px 0 0 -18px; z-index: 2; border-radius: 4px; display: grid; place-items: center;
+  background: linear-gradient(#0c1450, #18257a); box-shadow: inset 0 0 0 1px rgba(150, 190, 255, .6); font-family: var(--cg-font-num, Inter, sans-serif); font-weight: 900; font-size: 15px; letter-spacing: 1px; color: #dfeaff; text-shadow: 0 0 6px rgba(120, 180, 255, .9); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-left { position: absolute; left: 50%; top: 59px; transform: translateX(-50%); padding: 0 8px; height: 16px; line-height: 16px; border-radius: 8px; background: rgba(10, 18, 70, .65); font-size: 11px; font-weight: 800; color: #cfe0ff; white-space: nowrap; }
+
+/* seats: square ice frames, ×N above, blue score bar below */
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat { position: absolute; width: 56px; z-index: 5; text-align: center; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat.p2 { left: 598px; top: 4px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat.p1 { left: 88px; top: 110px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat.p3 { left: 754px; top: 110px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat.p0 { left: 70px; top: 318px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat .hx { display: flex; align-items: center; justify-content: center; gap: 2px; height: 16px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat .hx svg { width: 15px; height: 15px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat .hx b { font-size: 14px; font-style: italic; font-weight: 900; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat .fr { position: relative; width: 56px; height: 56px; padding: 3px; box-sizing: border-box; border-radius: 6px;
+  background: linear-gradient(160deg, rgba(210, 236, 255, .95), rgba(120, 175, 250, .55) 45%, rgba(70, 120, 230, .8));
+  box-shadow: inset 0 0 0 1.5px rgba(235, 248, 255, .95), 0 0 0 1px #2a4cb0, 0 4px 10px rgba(0, 0, 0, .45); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat .fr img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; display: block; background: linear-gradient(#9cc8ff, #4f7fe0); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat .fr .ini { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 4px; background: linear-gradient(#9cc8ff, #4f7fe0); color: #fff; font-weight: 900; font-size: 22px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat .zh { position: absolute; left: -6px; top: -6px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 900; color: #fff; background: radial-gradient(#ff7a5a, #d8392b); box-shadow: 0 0 0 1.5px #ffe7a0; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat .sc { margin-top: 3px; height: 16px; line-height: 16px; border-radius: 3px; font-family: var(--cg-font-num, Inter, sans-serif); font-size: 12px; font-weight: 800; color: #fff;
+  background: linear-gradient(#5f93f7, #2f5fd6); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 0 0 1px #1d3c9a; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat .nm { display: none; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .seat.turn .fr { box-shadow: inset 0 0 0 1.5px #fff6c8, 0 0 0 2px #ffd25a, 0 0 14px 3px rgba(255, 210, 90, .75); }
+
+/* --- HUD (same 896×414 stage, scaled) --- */
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud { position: absolute; left: 50%; top: 50%; width: 896px; height: 414px; transform: translate(-50%, -50%) scale(var(--jj-k, 1)); z-index: 45; pointer-events: none; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud > *:not([hidden]) { pointer-events: auto; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud button { font: inherit; cursor: pointer; border: 0; -webkit-tap-highlight-color: transparent; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-back { position: absolute; left: 10px; top: 8px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; padding: 0; background: rgba(20, 30, 100, .7); box-shadow: inset 0 0 0 1.5px rgba(160, 200, 255, .55); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-back svg { width: 20px; height: 20px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-prog { position: absolute; left: 56px; top: 8px; pointer-events: none !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-prog .bar { position: relative; width: 132px; height: 22px; border-radius: 11px; overflow: visible; background: linear-gradient(#141d66, #222f8c); box-shadow: inset 0 0 0 1.5px rgba(130, 170, 255, .6), 0 2px 4px rgba(0, 0, 0, .35); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-prog .bar i { position: absolute; left: 2px; top: 2px; bottom: 2px; width: 50%; max-width: calc(100% - 4px); border-radius: 9px; background: linear-gradient(#7fb4ff, #3b72e6); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-prog .tx { position: absolute; inset: 0 26px 0 0; display: grid; place-items: center; font-family: var(--cg-font-num, Inter, sans-serif); font-size: 11.5px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); white-space: nowrap; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-prog .tag { position: absolute; right: -6px; top: -2px; min-width: 24px; height: 24px; padding: 0 3px; box-sizing: border-box; border-radius: 5px; display: grid; place-items: center; font-style: normal; font-family: var(--cg-font-num, Inter, sans-serif); font-size: 11px; font-weight: 900; color: #fff; background: linear-gradient(#6bd86a, #27a443); box-shadow: inset 0 0 0 1.5px #c8ffb8, 0 2px 4px rgba(0, 0, 0, .4); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-prog .tag[hidden] { display: none; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-prog .copy { display: flex; align-items: center; gap: 6px; margin-top: 7px; font-size: 12px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); white-space: nowrap; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-prog .crest svg { width: 20px; height: 20px; display: block; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-tr { position: absolute; right: 12px; top: 8px; display: flex; gap: 8px; align-items: center; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-trustee { height: 30px; padding: 0 14px; border-radius: 15px; color: #fff; font-size: 13px; font-weight: 800; background: rgba(20, 30, 100, .7); box-shadow: inset 0 0 0 1.5px rgba(160, 200, 255, .55); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-trustee.on { background: linear-gradient(#ffb347, #f0801a); box-shadow: inset 0 0 0 1.5px #ffe0a0; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-book { width: 34px; height: 34px; border-radius: 8px; padding: 5px; background: linear-gradient(#5f93f7, #2f5fd6); box-shadow: inset 0 0 0 1.5px rgba(220, 235, 255, .75), 0 2px 5px rgba(0, 0, 0, .4); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-book svg, html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-chat svg { width: 100%; height: 100%; display: block; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-chat { position: absolute; left: 802px; top: 220px; width: 38px; height: 38px; border-radius: 50%; padding: 7px; background: radial-gradient(circle at 40% 30%, #8fb6ff, #3c6ee0 70%); box-shadow: inset 0 0 0 1.5px rgba(220, 235, 255, .8), 0 3px 8px rgba(0, 0, 0, .45); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj.cg-mj-jj-settle:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-chat, html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj.cg-mj-jj-settle:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-chat-pop { display: none !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-chat-pop { position: absolute; right: 64px; top: 150px; width: 210px; display: grid; gap: 6px; padding: 8px; border-radius: 12px; background: rgba(14, 22, 80, .92); box-shadow: inset 0 0 0 1.5px rgba(130, 170, 255, .6), 0 8px 20px rgba(0, 0, 0, .5); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-chat-pop[hidden], html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-toast[hidden], html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-acts[hidden] { display: none !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-chat-pop button { height: 30px; border-radius: 8px; background: rgba(255, 255, 255, .1); color: #fff; font-size: 12.5px; font-weight: 700; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-toast { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); max-width: 520px; padding: 6px 16px; border-radius: 14px; background: rgba(10, 16, 60, .85); box-shadow: inset 0 0 0 1px rgba(130, 170, 255, .5); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-acts { position: absolute; left: 768px; top: 248px; display: grid; gap: 8px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-btn { width: 112px; height: 36px; padding: 0; line-height: 36px; min-height: 0; border-radius: 18px; color: #fff; font-size: 15px; font-weight: 900; letter-spacing: 1px; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-again { background: linear-gradient(#ffc35a, #f39a1e 55%, #e07a0c); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .55), 0 3px 0 #9a4f06, 0 6px 10px rgba(0, 0, 0, .4); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjHud .jj-lobby { background: linear-gradient(#6f9ef8, #3a68dc 55%, #2a52c0); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .45), 0 3px 0 #1a307a, 0 6px 10px rgba(0, 0, 0, .4); }
+
+/* --- 胡牌结算 on the table: orange (+) / blue (−) bands, red 胡 --- */
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-settle { position: absolute; inset: 0; z-index: 6; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .jj-settle[hidden] { display: none; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .band { position: absolute; height: 46px; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(90deg, rgba(255, 170, 40, 0) 0%, rgba(255, 170, 40, .92) 16%, #ffb63c 50%, rgba(255, 170, 40, .92) 84%, rgba(255, 170, 40, 0) 100%);
+  clip-path: polygon(4% 0, 100% 0, 96% 100%, 0 100%); animation: jjBand .45s cubic-bezier(.2, 1.3, .4, 1) both; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .band::before { content: ""; position: absolute; left: 6%; right: 6%; top: 0; height: 2px; background: linear-gradient(90deg, transparent, rgba(255, 245, 200, .95), transparent); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .band.neg { background: linear-gradient(90deg, rgba(60, 140, 255, 0) 0%, rgba(60, 140, 255, .9) 16%, #4aa0ff 50%, rgba(60, 140, 255, .9) 84%, rgba(60, 140, 255, 0) 100%); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .band.neg::before { background: linear-gradient(90deg, transparent, rgba(220, 240, 255, .95), transparent); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .band .v { position: relative; font-family: var(--cg-font-num, Inter, sans-serif); font-size: 34px; font-weight: 900; font-style: italic; color: #fff; letter-spacing: 1px; -webkit-text-stroke: 1.2px rgba(150, 70, 0, .55); text-shadow: 0 2px 0 rgba(150, 70, 0, .45), 0 4px 8px rgba(0, 0, 0, .25); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .band.neg .v { -webkit-text-stroke-color: rgba(20, 60, 160, .55); text-shadow: 0 2px 0 rgba(20, 60, 160, .5), 0 4px 8px rgba(0, 0, 0, .25); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .band.b2 { left: 350px; width: 340px; top: 96px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .band.b1 { left: 180px; width: 190px; top: 180px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .band.b3 { left: 516px; width: 236px; top: 180px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .band.b0 { left: 332px; width: 232px; top: 272px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .hu { position: absolute; z-index: 2; width: 48px; height: 48px; display: grid; place-items: center; font-size: 34px; font-weight: 900; color: #ff3527; -webkit-text-stroke: 2px #fff; paint-order: stroke fill;
+  text-shadow: 0 0 12px rgba(255, 60, 90, .85), 0 3px 0 #8a1208; transform: rotate(-8deg); animation: jjHu .5s .2s cubic-bezier(.2, 1.6, .4, 1) both; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .hu::before { content: ""; position: absolute; inset: -6px; z-index: -1; border-radius: 50%; background: radial-gradient(rgba(255, 150, 190, .95), rgba(255, 80, 120, .55) 45%, rgba(255, 60, 90, 0) 72%); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .hu.h2 { left: 380px; top: 94px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .hu.h1 { left: 146px; top: 178px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .hu.h3 { left: 502px; top: 178px; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .hu.h0 { left: 300px; top: 270px; }
+@keyframes jjHu { from { opacity: 0; transform: rotate(-8deg) scale(2.2); } }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene .liuju { position: absolute; left: 50%; top: 120px; transform: translateX(-50%); font-size: 40px; font-weight: 900; color: #fff; -webkit-text-stroke: 2px #2a4cb0; paint-order: stroke fill; }
+@keyframes jjBand { from { opacity: 0; transform: scaleX(.4); } }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #cgJjScene.is-settle .jj-compass .w.on::before { display: none; }
+
+/* --- my hand / melds / actions over the JJ table --- */
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView .mg-hand-dock { left: calc(132px * var(--jj-k, 1)) !important; right: 14px !important; bottom: 8px !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgHand .mg-hand-tile { border-radius: 7px !important; background: linear-gradient(#ffffff, #f7f3e6 62%, #e9e2cc) !important;
+  box-shadow: 0 0 0 1px rgba(60, 50, 30, .38), 0 5px 0 #d9d1b9, 0 6px 0 #a9a088, 0 11px 12px rgba(0, 0, 0, .45), inset 0 2px 0 #fff !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgHand .mg-hand-tile.selected { box-shadow: 0 0 0 2.5px #ffe06a, 0 0 12px 2px rgba(255, 224, 106, .8), 0 5px 0 #d9d1b9, 0 6px 0 #a9a088, 0 11px 12px rgba(0, 0, 0, .45) !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgMelds .mj-meld-tile { background: linear-gradient(#ffffff, #f7f3e6 62%, #e9e2cc) !important; box-shadow: 0 0 0 1px rgba(60, 50, 30, .38), 0 4px 0 #d9d1b9, 0 5px 0 #a9a088, 0 9px 9px rgba(0, 0, 0, .4) !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgMelds .mg-meld-tag { background: #3a6fe0 !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgActions { top: auto !important; bottom: calc(92px * var(--jj-k, 1)) !important; left: auto !important; right: calc(112px * var(--jj-k, 1)) !important; transform: none !important; gap: 10px !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgActions button { height: 48px !important; min-width: 76px !important; max-width: none !important; font-size: 22px !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgActions [data-mj-act="pass"], html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgActions [data-mj-act="discard"] { background: linear-gradient(#7d8fd8, #4f61b8) !important; box-shadow: 0 4px 0 #26337a, 0 8px 14px rgba(0, 0, 0, .38), inset 0 2px 0 rgba(255, 255, 255, .4) !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgActions [data-mj-act="discard"] { background: linear-gradient(#ffc35a, #f39a1e 55%, #e07a0c) !important; box-shadow: 0 4px 0 #9a4f06, 0 8px 14px rgba(0, 0, 0, .38), inset 0 2px 0 rgba(255, 255, 255, .5) !important; }
+html.cg-mj-jj-settle[data-cg-ui="v2"] #multiGameView #mgActions { display: none !important; }
+
+/* 日麻 / 二人: keep their own controls clear of the JJ HUD */
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #rkDoraBar { top: 4px !important; left: calc(50% - 250px * var(--jj-k, 1)) !important; transform: scale(calc(.62 * var(--jj-k, 1))) !important; z-index: 44 !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #rkOps { top: 50px !important; right: 12px !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #rkDial { top: 270px !important; right: 6px !important; }
+
+/* tile faces: JJ-style big, bold art filling the tall tile */
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgHand .mg-hand-tile .mj-face { inset: 6px 3px 4px !important; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is(#mgHand, #mgMelds, #cgJjScene) .mj-face:not(.suit-tong) .mj-svg { transform: scale(1.12, 1.42); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is(#mgHand, #mgMelds, #cgJjScene) .mj-face.suit-wan .mj-svg { transform: scale(1.24, 1.4); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is(#mgHand, #mgMelds, #cgJjScene) .mj-face.suit-tong .mj-svg { transform: scale(1.16, 1.3); }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView :is(#mgHand, #mgMelds, #cgJjScene) .mj-svg line[stroke="#0f6a30"] { stroke-width: 9.5; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgHand .mg-hand-tile, html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgMelds .mj-meld-tile { overflow: visible; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgHand .mg-hand-tile::before { content: ""; position: absolute; left: 1px; right: 1px; top: -3px; height: 6px; border-radius: 6px 6px 0 0; background: linear-gradient(#3fbf74, #22955a); z-index: -1; }
+html[data-cg-ui="v2"].cg-mj-v2.cg-mj-jj:is(#cgB, *):is(#cgB, *):is(#cgB, *):is(#cgB, *) #multiGameView #mgActions :is([data-mj-act="confirm-ex"], [data-mj-act="auto-ex"], [data-mj-dq]) { font-size: 17px !important; letter-spacing: 0 !important; padding: 0 16px !important; min-width: 0 !important; max-width: none !important; width: auto !important; white-space: nowrap !important; }
