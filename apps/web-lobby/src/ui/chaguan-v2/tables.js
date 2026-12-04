@@ -7,7 +7,7 @@
  * The landscape 844×390 design stage is letterboxed by scale (never rotated).
  */
 import { cardFromText } from './cards.js';
-import { mountSettlement } from './settlement.js?v=cgp0a';
+import { mountSettlement } from './settlement.js?v=cgp0b';
 
 const STAGE_W = 844;
 const STAGE_H = 390;

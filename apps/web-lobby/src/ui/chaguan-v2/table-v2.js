@@ -78,6 +78,32 @@ function ensureChat(view) {
 }
 
 
+/** Self avatar honouring the 头像 flag (mascot art by default, Telegram photo → initial fallback). */
+function selfAvatar(name) {
+  if (document.documentElement.getAttribute('data-cg-avatar') === 'tg') {
+    let url = '';
+    try { url = window.Telegram?.WebApp?.initDataUnsafe?.user?.photo_url || ''; } catch (_) { url = ''; }
+    if (url) return `<img src="${esc(url)}" alt="" referrerpolicy="no-referrer">`;
+    return `<span class="cg-ava-initial">${esc((name || '茶').trim().charAt(0) || '茶')}</span>`;
+  }
+  return '<img src="./public/assets/chaguan-v2/avatar-1.webp" alt="">';
+}
+
+function ensureTrustee(view) {
+  const src = $('#trusteeButton');
+  let btn = $('#cgDdzTrustee', view);
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'cgDdzTrustee'; btn.className = 'cg-ddz-trustee';
+    btn.addEventListener('click', (e) => { e.stopPropagation(); $('#trusteeButton')?.click(); });
+    view.appendChild(btn);
+  }
+  const t = (src?.textContent || '托管').trim() || '托管';
+  if (btn.textContent !== t) btn.textContent = t;
+  btn.classList.toggle('on', t.includes('取消'));
+  btn.hidden = !src;
+}
+
 function syncMePlate(view) {
   const info = view.querySelector('.qq-self-info');
   if (!info) return;
@@ -92,7 +118,7 @@ function syncMePlate(view) {
   if (el.dataset.sig === sig) return;
   el.dataset.sig = sig;
   const tag = roleTxt.includes('地') ? '<i class="tg dz">地</i>' : roleTxt.includes('农') ? '<i class="tg">农</i>' : '';
-  el.innerHTML = `<img class="avt" src="./public/assets/chaguan-v2/avatar-1.webp" alt="" />`
+  el.innerHTML = `<span class="avt">${selfAvatar(name)}</span>`
     + `<div><div class="nm">${tag}${esc(name)}</div><div class="cn"><i class="coin"></i>${esc(coin)}</div></div>`;
 }
 
@@ -102,8 +128,11 @@ function syncDipai(view) {
   const cards = [...src.querySelectorAll('.mini-card')].map((c) => ({
     r: c.querySelector('.pc-rank')?.textContent || '', s: c.querySelector('.pc-suit')?.textContent || '', red: c.classList.contains('red-card'),
   }));
-  const sig = JSON.stringify(cards);
   let el = $('#cgDipai', view);
+  // legacy clears #bottomCards after the first plays; keep showing this round's 底牌 while a landlord is set
+  const hasLandlord = !!view.querySelector('.cg-sign.dz, #cgMePlate .tg.dz');
+  if (!cards.length && el && el.dataset.sig && el.dataset.sig !== '[]' && hasLandlord) return;
+  const sig = JSON.stringify(cards);
   if (!el) { el = document.createElement('div'); el.id = 'cgDipai'; el.className = 'cg-dipai'; view.appendChild(el); }
   if (el.dataset.sig === sig) return;
   el.dataset.sig = sig;
@@ -115,6 +144,7 @@ function tickDdz() {
   const view = $('#tableView');
   if (!view || view.hidden) return;
   ensureChat(view);
+  ensureTrustee(view);
   syncSign(view.querySelector('.left-slot'), 1);
   syncSign(view.querySelector('.right-slot'), 2);
   syncChips();
@@ -124,8 +154,10 @@ function tickDdz() {
 
 export function mountTableV2() {
   const tick = () => {
-    if (!isV2()) { document.documentElement.classList.remove('cg-mj-v2'); return; }
-    if (!isLand()) { document.documentElement.classList.remove('cg-mj-v2'); return; }
+    const root = document.documentElement;
+    const on = isV2() && isLand();
+    if (root.classList.contains('cg-land') !== on) root.classList.toggle('cg-land', on);
+    if (!on) { root.classList.remove('cg-mj-v2'); return; }
     try { tickDdz(); } catch (_) { /* cosmetic only */ }
     try { tickMahjong(); } catch (_) { /* cosmetic only */ }
   };
@@ -145,7 +177,7 @@ const BACK_ICO = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
 function mjView() {
   const v = $('#multiGameView');
   if (!v || v.hidden) return null;
-  if (v.getAttribute('data-game') !== 'mahjong' || !v.classList.contains('mj-4p') || v.classList.contains('riichi-active')) return null;
+  if (v.getAttribute('data-game') !== 'mahjong' || !(v.classList.contains('mj-4p') || v.classList.contains('mj-2p'))) return null;
   return v;
 }
 
@@ -178,7 +210,8 @@ function mjSyncInfo(v) {
   const sub = ($('#mgSub', v)?.textContent || '').trim();
   const m = /^(.*?)\s*·\s*底分\s*(\d+)/.exec(sub);
   const wall = ($('#mjWallCount', v)?.textContent || '').replace(/\D/g, '');
-  const html = `${esc(m ? m[1] : (sub || '麻将'))}<i></i>底分 <b>${esc(m ? m[2] : '—')}</b><i></i>余 <b>${esc(wall || '—')}</b> 张`;
+  // 日麻 has no 底分 (points game): show only what exists instead of a placeholder dash
+  const html = `${esc(m ? m[1] : (sub || '麻将'))}${m ? `<i></i>底分 <b>${esc(m[2])}</b>` : ''}<i></i>余 <b>${esc(wall || '—')}</b> 张`;
   if (el.dataset.sig !== html) { el.dataset.sig = html; el.innerHTML = html; }
 }
 
@@ -197,6 +230,7 @@ function mjEnsureScene(v) {
 function mjSyncScene(v, infos) {
   const sc = mjEnsureScene(v);
   const tbl = $('.cg-mj-tbl', sc);
+  const two = v.classList.contains('mj-2p'); // 二人麻将: the only opponent sits across
   const sides = [0, 1, 2, 3].map((i) => {
     const info = infos[i];
     if (!info) return null;
@@ -211,7 +245,7 @@ function mjSyncScene(v, infos) {
       const crowded = s.tiles.length > 15 ? ' crowded' : '';
       const disc = `<div class="disc${crowded}">${s.tiles.map((t) => `<div class="dt${t.last ? ' last' : ''}">${t.f}</div>`).join('')}</div>`;
       const backs = s.count ? `<div class="backs" style="margin-left:${(-s.count * 21) / 2}px">${'<div class="bk"></div>'.repeat(s.count)}</div>` : '';
-      return `<div class="side" style="transform:rotate(${SEAT_ROT[s.i]}deg)">${disc}${backs}</div>`;
+      return `<div class="side" style="transform:rotate(${SEAT_ROT[two && s.i === 1 ? 2 : s.i]}deg)">${disc}${backs}</div>`;
     }).join('');
   }
   // compass: active wind + countdown (cheap, every tick)

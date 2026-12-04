@@ -289,7 +289,7 @@ export function ddzSceneHTML(cfg, snap, { asset = '', avatarHTML = null, myCoins
   <img class="cgd-char" src="${esc(`${asset}${mine}.webp`)}" style="left:6px;top:156px;height:176px" alt="">
   ${bigScore(deltas[me], 82, 104, 52, draw)}
   <div class="cgd-acts"><button class="cg-btn cgd-glass" type="button" data-cg-settle="lobby">回大厅</button><button class="cg-btn cg-btn-gold cgd-lg" type="button" data-cg-settle="change">换桌</button><button class="cg-btn cg-btn-jade cgd-lg cgd-again" type="button" data-cg-settle="again">再来一局</button></div>
-  <div class="cgd-plate"><img class="avt" src="${esc(asset)}avatar-1.webp" alt=""><div><div class="nm">${meTag}${esc(meName)}</div><div class="cn"><i class="coin"></i>${esc(myCoins != null ? num(myCoins) : '')}<span class="delta${deltas[me] < 0 ? ' neg' : ''}">${draw ? '' : esc(fmtDelta(deltas[me]))}</span></div></div></div>
+  <div class="cgd-plate">${(avatarHTML && avatarHTML(meName)) ? `<span class="avt">${avatarHTML(meName)}</span>` : `<img class="avt" src="${esc(asset)}avatar-1.webp" alt="">`}<div><div class="nm">${meTag}${esc(meName)}</div><div class="cn"><i class="coin"></i>${esc(myCoins != null ? num(myCoins) : '')}<span class="delta${deltas[me] < 0 ? ' neg' : ''}">${draw ? '' : esc(fmtDelta(deltas[me]))}</span></div></div></div>
   <div class="cgd-det">${card}</div>
 </div>`;
 }

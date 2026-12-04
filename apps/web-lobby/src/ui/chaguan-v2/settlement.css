@@ -117,6 +117,8 @@ html.cg-settle-on[data-cg-ui="v2"]:has(#cgSettle[data-kind="mj"]:not([hidden]), 
 .cgd-acts .cgd-again { min-width: 178px; }
 .cgd-plate { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px; background: rgba(6, 12, 36, .68); box-shadow: inset 0 0 0 1.5px rgba(245, 208, 106, .45), 0 4px 10px rgba(0, 0, 0, .35); }
 .cgd-plate .avt { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; object-fit: cover; flex: none; }
+.cgd-plate .avt > img, .cgd-plate .avt > span { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.cgd-plate .avt .cg-ava-initial { display: grid; place-items: center; background: #E8B84A; color: #3A2208; font-weight: 900; }
 .cgd-plate .nm { font-size: 14px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
 .cgd-plate .cn { font-size: 12.5px; font-weight: 700; color: var(--cg-gold-bright, #F5D06A); line-height: 1.2; white-space: nowrap; font-family: var(--cg-font-num, Inter, sans-serif); }
 .cgd-plate .coin { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -.14em; margin-right: .25em; background: radial-gradient(#FFE9A8, #E8B84A 70%); box-shadow: 0 0 0 1px #8F6510; }
